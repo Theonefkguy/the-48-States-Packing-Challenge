@@ -28,15 +28,23 @@ for (const k of codes.slice().sort((a, b) => names[a].name.localeCompare(names[b
   $('state').add(new Option(names[k].name + ' (' + k + ')', k));
 }
 
-let poses = best,
-  autoSettle = true;
+const presets = new WeakSet([original, best]);
+function freshLayout() {
+  const layout = shufflePacking(data, transform);
+  presets.add(layout);
+  return layout;
+}
+let poses = freshLayout(),
+  draft = null,
+  autoShake = true;
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
-const autoKey = storageKey + '.autoSettle';
-let motion = null;
+const autoKey = storageKey + '.autoShake';
+let motion = null,
+  shaking = null;
 try {
-  autoSettle = localStorage.getItem(autoKey) !== 'off';
-  const draft = localStorage.getItem(storageKey);
-  if (draft) poses = validate(JSON.parse(draft));
+  autoShake = localStorage.getItem(autoKey) !== 'off';
+  const saved = localStorage.getItem(storageKey);
+  if (saved) draft = validate(JSON.parse(saved));
 } catch {
   /* Private browsing can disable storage. */
 }
@@ -111,6 +119,14 @@ function finishMotion() {
   scheduleDraw();
 }
 function scene() {
+  if (shaking?.frame && !motionPreference.matches) {
+    const { box, poses: preview } = shaking.frame;
+    // Allow a little room for the kicks. The solid frame always measures
+    // the current sample, while the score card tracks the incumbent.
+    const side = Math.max(box.side, view.side * 0.84 + box.side * 0.16);
+    view = { cx: box.cx, cy: box.cy, side, zoom: 1 };
+    return { box, preview };
+  }
   if (!motion) return { box: stats };
   const time = performance.now() - motion.start;
   if (time >= motion.duration || motionPreference.matches) {
@@ -213,7 +229,7 @@ function drawFrame(box, ghost, fade) {
 }
 function draw() {
   if (!width) return;
-  const { box, delta, ghost, fade } = scene();
+  const { box, delta, ghost, fade, preview } = scene();
   scale = (usableWidth() * view.zoom) / view.side;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, width);
@@ -238,7 +254,16 @@ function draw() {
   ctx.translate(-view.cx, -view.cy);
   ctx.lineJoin = 'round';
   for (const k of order) {
-    if (delta?.[k]) {
+    if (preview) {
+      // Use a rigid change of basis on each state's full path. Detached
+      // polygons and the mainland get exactly the same translation and spin.
+      const [x, y, a] = preview[k],
+        [u, v, b] = parts[k].pose;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(((a - b) * Math.PI) / 180);
+      ctx.translate(-u, -v);
+    } else if (delta?.[k]) {
       ctx.save();
       ctx.translate(...delta[k]);
     }
@@ -252,20 +277,22 @@ function draw() {
     ctx.strokeStyle = '#26333b';
     ctx.lineWidth = (k === selection || k === hover ? 2.35 : Math.max(0.62, width / 810)) / scale;
     ctx.stroke(path);
-    if (delta?.[k]) {
+    if (preview) ctx.restore();
+    else if (delta?.[k]) {
       ctx.strokeStyle = 'rgba(52,95,213,' + fade + ')';
       ctx.lineWidth = 2.4 / scale;
       ctx.stroke(path);
       ctx.restore();
     }
   }
-  for (const k of bad) {
-    ctx.fillStyle = '#fe363661';
-    ctx.fill(pathOf(k), 'evenodd');
-    ctx.strokeStyle = '#c51914';
-    ctx.lineWidth = 2.3 / scale;
-    ctx.stroke(pathOf(k));
-  }
+  if (!preview)
+    for (const k of bad) {
+      ctx.fillStyle = '#fe363661';
+      ctx.fill(pathOf(k), 'evenodd');
+      ctx.strokeStyle = '#c51914';
+      ctx.lineWidth = 2.3 / scale;
+      ctx.stroke(pathOf(k));
+    }
   ctx.restore();
   if (labels) {
     ctx.fillStyle = '#142837';
@@ -279,7 +306,7 @@ function draw() {
       );
       if (size < 6 || (tiny && size < 7.8 && k !== selection)) continue;
       const [dx, dy] = delta?.[k] || [0, 0];
-      const [a, b] = parts[k].label;
+      const [a, b] = preview ? transform(preview[k])(names[k].label) : parts[k].label;
       const [x, y] = screen([a + dx, b + dy]);
       ctx.font = '750 ' + size + 'px "DM Sans",sans-serif';
       if (tiny || k === 'FL') {
@@ -292,8 +319,8 @@ function draw() {
   }
   drawFrame(box, drag?.k && drag.moving ? drag.before : ghost, fade ?? 1);
   $('zoom').textContent = Math.round(view.zoom * 100) + '%';
-  $('minus').disabled = view.zoom <= 0.5;
-  $('plus').disabled = view.zoom >= 10;
+  $('minus').disabled = !!shaking || view.zoom <= 0.5;
+  $('plus').disabled = !!shaking || view.zoom >= 10;
 }
 function hit(x, y) {
   const [u, v] = world(x, y);
@@ -343,12 +370,11 @@ function update() {
   $('export').disabled = !!bad.size;
   $('undo').disabled = !undo.length;
   $('redo').disabled = !redo.length;
-  for (const [key, target] of [
-    ['best', best],
-    ['original', original],
-  ]) {
-    $(key).setAttribute('aria-pressed', String(codes.every((k) => same(poses[k], target[k]))));
-  }
+  $('original').setAttribute(
+    'aria-pressed',
+    String(codes.every((k) => same(poses[k], original[k]))),
+  );
+  $('resume').hidden = !draft || poses === draft;
   controls();
   scheduleDraw();
 }
@@ -372,10 +398,10 @@ function feedback(text, tone = '') {
   $('feedback').dataset.tone = tone;
 }
 function showAuto() {
-  $('auto').setAttribute('aria-checked', String(autoSettle));
+  $('auto').setAttribute('aria-checked', String(autoShake));
   feedback(
-    autoSettle
-      ? 'Release a piece to adjust nearby states.'
+    autoShake
+      ? 'Release a piece to shake all 48 states.'
       : 'Manual placement. The square still follows.',
   );
 }
@@ -386,6 +412,10 @@ function fit() {
   scheduleDraw();
 }
 function save() {
+  // Previewing a preset or dealing a fresh board must not replace a player's work.
+  if (presets.has(poses)) return;
+  draft = poses;
+  $('resume').hidden = true;
   try {
     localStorage.setItem(storageKey, JSON.stringify(documentFor(poses)));
   } catch {}
@@ -462,8 +492,135 @@ function settle({ manual = false, previous = null, before = stats, skip = false 
   }
   scheduleDraw();
 }
+// The worker runs complete, collision-tested sweeps off the UI thread.
+// The main editor keeps its own stable geometry until a run is committed.
+function setRunning(active) {
+  document.body.classList.toggle('shaking', active);
+  $('shake').setAttribute('aria-pressed', String(active));
+  $('shake').title = active ? 'Stop and keep the best placement (Esc)' : 'Shake all 48 states';
+  $('scoreTitle').textContent = active ? 'Best this run' : 'Packing efficiency';
+  for (const k of ['state', 'settle', 'plus', 'minus', 'fit', 'zoom', 'import'])
+    $(k).disabled = active;
+  if (active) {
+    $('turn').disabled = true;
+    $('status').textContent = 'Shaking';
+    $('export').disabled = true;
+    $('warning').hidden = true;
+    $('redo').disabled = true;
+    $('undo').disabled = false;
+    document.querySelector('.score').classList.remove('invalid');
+  }
+}
+
+function stopShake(reason = 'stopped') {
+  const job = shaking;
+  if (!job) return;
+  shaking = null;
+  job.worker.terminate();
+  setRunning(false);
+  // Recheck the best frame using the independent clipping implementation.
+  // Keep an earlier valid checkpoint in case of a numerical disagreement.
+  let chosen = null;
+  for (const candidate of job.checkpoints) {
+    const s = evaluate(candidate.poses);
+    if (!s.errors.length && (job.start.errors.length || s.side <= job.start.side + 1e-7)) {
+      chosen = candidate.poses;
+      break;
+    }
+  }
+  if (chosen && codes.some((k) => !same(poses[k], chosen[k]))) {
+    if (!job.afterDrag) record();
+    poses = chosen;
+  }
+  update();
+  commit(true);
+  const gain = job.start.side - stats.side;
+  if (reason === 'error') feedback('Search interrupted. Kept the last checked fit.', 'alert');
+  else if (bad.size) feedback('No clear starting fit. Separate the red states.', 'alert');
+  else if (job.start.errors.length)
+    feedback('Overlap cleared · ' + fmt(stats.side) + ' km', 'good');
+  else if (gain > 0.0001)
+    feedback(
+      (reason === 'done' ? 'Settled' : 'Stopped') +
+        ' · ' +
+        fmt(gain, gain < 0.1 ? 4 : 2) +
+        ' km tighter',
+      'good',
+    );
+  else
+    feedback(
+      reason === 'done'
+        ? 'Settled · No tighter fit found this run.'
+        : 'Stopped · Kept the best fit.',
+    );
+}
+
+function shakeBox({ afterDrag = false, previous = null } = {}) {
+  if (shaking || drag) return;
+  finishMotion();
+  clearHover();
+  fit();
+  const source = $('shake-worker').textContent;
+  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+  let worker;
+  try {
+    worker = new Worker(url);
+  } catch {
+    feedback('Shake unavailable. Use the inward arrows for a quick fit.', 'alert');
+    return;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const job = { worker, afterDrag, start: stats, checkpoints: [], frame: null };
+  shaking = job;
+  setRunning(true);
+  feedback(stats.errors.length ? 'Finding a clear starting fit…' : 'Starting all 48 states…');
+  worker.onerror = () => {
+    if (shaking === job) stopShake('error');
+  };
+  worker.onmessage = ({ data: sample }) => {
+    if (shaking !== job) return;
+    if (sample.noFit) {
+      stopShake('noFit');
+      return;
+    }
+    job.frame = sample;
+    const side = sample.best.box.side;
+    if (!job.checkpoints.length || side < job.checkpoints[0].box.side) {
+      job.checkpoints.unshift(sample.best);
+      if (job.checkpoints.length > 6) job.checkpoints.pop();
+      const score = (engine.total * 100) / side ** 2;
+      $('percent').textContent = fmt(score);
+      $('fill').style.width = score + '%';
+      $('side').textContent = fmt(side) + ' km';
+    }
+    if (sample.done) {
+      stopShake('done');
+      return;
+    }
+    if (sample.round === 1 || sample.round - job.lastRound >= 5) {
+      job.lastRound = sample.round;
+      feedback(
+        'Round ' + fmt(sample.round, 0) + ' · ' + fmt(sample.attempted, 0) + ' moves tested',
+      );
+    }
+    if (!motionPreference.matches) scheduleDraw();
+  };
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  worker.postMessage({
+    data,
+    input: poses,
+    errors: stats.errors,
+    focus: selection,
+    previous,
+    seed,
+  });
+}
+$('shake').onclick = () => (shaking ? stopShake() : shakeBox());
+window.addEventListener('pagehide', () => stopShake());
 function loadLayout(next) {
   if (drag) return;
+  stopShake();
   finishMotion();
   showAuto();
   record();
@@ -473,6 +630,12 @@ function loadLayout(next) {
   commit(true);
 }
 function historyMove(from, to) {
+  if (shaking) {
+    const prior = poses,
+      automatic = shaking.afterDrag;
+    stopShake();
+    if (!automatic && prior === poses) return;
+  }
   if (!from.length || drag) return;
   finishMotion();
   showAuto();
@@ -487,7 +650,7 @@ function move(pose) {
   update();
 }
 function rotate(deg, action = '') {
-  if (!selection || drag || !Number.isFinite(deg)) return;
+  if (!selection || drag || shaking || !Number.isFinite(deg)) return;
   const p = parts[selection].label,
     q = transform([0, 0, deg])(names[selection].label);
   finishMotion();
@@ -500,7 +663,7 @@ function turn(deg) {
   if (selection) rotate(poses[selection][2] + deg, 'turn' + selection);
 }
 function zoom(factor, x = width / 2, y = width / 2) {
-  if (drag) return;
+  if (drag || shaking) return;
   finishMotion();
   const [u, v] = world(x, y);
   view.zoom = Math.min(10, Math.max(0.5, view.zoom * factor));
@@ -517,6 +680,10 @@ function clearHover() {
 }
 canvas.addEventListener('pointerdown', (e) => {
   if (drag || e.button !== 0) return;
+  if (shaking) {
+    stopShake();
+    return;
+  }
   e.preventDefault();
   finishMotion();
   canvas.focus({ preventScroll: true });
@@ -542,7 +709,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const [x, y] = pointer(e);
   if (!drag) {
-    if (motion || e.pointerType === 'touch') return;
+    if (shaking || motion || e.pointerType === 'touch') return;
     const k = hit(x, y);
     if (hover !== k) {
       hover = k;
@@ -564,8 +731,8 @@ canvas.addEventListener('pointermove', (e) => {
   if (!drag.moving && drag.k) {
     record();
     feedback(
-      autoSettle && !e.altKey
-        ? 'Release to settle · Hold Alt to skip'
+      autoShake && !e.altKey
+        ? 'Release to shake · Hold Alt to skip'
         : 'Release to place without adjustments.',
     );
   }
@@ -613,11 +780,12 @@ function release(e) {
   const finished = drag;
   drag = null;
   if (finished.k && finished.moving) {
-    settle({
-      previous: finished.pose,
-      before: finished.before,
-      skip: !autoSettle || e.altKey || e.type === 'pointercancel',
-    });
+    if (autoShake && !e.altKey && e.type !== 'pointercancel') {
+      // History was recorded at the first movement. Include all subsequent
+      // shaking in the same undo step. Keep new edits isolated from old runs.
+      save();
+      shakeBox({ afterDrag: true, previous: finished.pose });
+    } else settle({ before: finished.before, skip: true });
   }
   clearHover();
 }
@@ -650,10 +818,11 @@ $('degrees').onchange = (e) => {
   controls();
 };
 $('auto').onclick = () => {
-  autoSettle = !autoSettle;
+  if (shaking) stopShake();
+  autoShake = !autoShake;
   showAuto();
   try {
-    localStorage.setItem(autoKey, autoSettle ? 'on' : 'off');
+    localStorage.setItem(autoKey, autoShake ? 'on' : 'off');
   } catch {}
 };
 $('settle').onclick = () => {
@@ -669,7 +838,14 @@ $('redo').onclick = () => historyMove(redo, undo);
 $('plus').onclick = () => zoom(1.25);
 $('minus').onclick = () => zoom(0.8);
 $('zoom').onclick = $('fit').onclick = fit;
-$('best').onclick = () => loadLayout(best);
+$('shuffle').onclick = () => loadLayout(freshLayout());
+$('resume').onclick = () => {
+  if (draft) loadLayout(draft);
+};
+$('best').onclick = () => {
+  $('rules').close();
+  loadLayout(best);
+};
 $('original').onclick = () => loadLayout(original);
 $('how').onclick = () => $('rules').showModal();
 $('close').onclick = () => $('rules').close();
@@ -686,6 +862,10 @@ document.addEventListener('keydown', (e) => {
       e.preventDefault();
       $(e.shiftKey ? 'redo' : 'undo').click();
     }
+    return;
+  }
+  if (shaking) {
+    if (key === 'escape') stopShake();
     return;
   }
   if (key === 'escape') {
@@ -709,7 +889,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 $('export').onclick = () => {
-  if (stats.errors.length) return;
+  if (shaking || stats.errors.length) return;
   const file = new Blob([JSON.stringify(documentFor(poses), null, 2) + '\n'], {
     type: 'application/json',
   });

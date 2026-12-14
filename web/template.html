@@ -40,7 +40,7 @@
   </section>
   <aside>
     <section class="score">
-      <div class="row"><h2>Packing efficiency</h2>
+      <div class="row"><h2 id="scoreTitle">Packing efficiency</h2>
         <span id="status">{{check}} Valid</span></div>
       <div id="value" aria-live="polite"><span id="percent"></span><span class="unit">%</span></div>
       <div class="meter"><div id="fill"></div></div>
@@ -49,16 +49,20 @@
       <div id="warning" hidden></div>
     </section>
     <section class="layouts">
-      <h2>Layout</h2>
+      <div class="row">
+        <h2>Layout</h2>
+        <button id="resume" hidden>{{history}} Resume last game</button>
+      </div>
       <div class="pair">
-        <button id="best" aria-pressed="true">{{trophy}} Best found</button>
+        <button id="shuffle" title="Deal a new shuffled layout">{{shuffle}} Shuffle</button>
         <button id="original" aria-pressed="false">{{map}} U.S. map</button>
       </div>
       <div class="row assist">
-        <button role="switch" aria-checked="true" id="auto" title="Adjust nearby states after a drag"><span class="track"></span> Auto-settle</button>
-        <button id="settle" title="Try a wider local search">{{shrink}} Settle now</button>
+        <button role="switch" aria-checked="true" id="auto" title="Shake all 48 states after a drag"><span class="track"></span> Auto-shake</button>
+        <button id="settle" title="Settle now with translations only" aria-label="Settle now">{{shrink}}</button>
+        <button id="shake" aria-pressed="false"><span class="start">{{vibrate}} Shake box</span><span class="stop">{{square}} Stop</span></button>
       </div>
-      <p id="feedback" role="status">Release a piece to adjust nearby states.</p>
+      <p id="feedback" role="status">Release a piece to shake all 48 states.</p>
     </section>
     <section class="controls">
       <div class="row"><h2><label for="state">Selected state</label></h2><span id="stateArea"></span></div>
@@ -81,14 +85,17 @@
 </main>
 <dialog id="rules" aria-labelledby="rules-title">
   <div class="row"><h2 id="rules-title">How to play</h2><button id="close" aria-label="Close">{{x}}</button></div>
-  <p>Pack the 48 contiguous U.S. states into the smallest possible square. Start with the <b>U.S. map</b> or try improving <b>Best found</b>. You have unlimited time and moves.</p>
+  <p>Pack the 48 contiguous U.S. states into the smallest possible square. Each visit starts with a shuffled puzzle. Try to beat your opening score. You have unlimited time and moves.</p>
   <h3>Moving the pieces</h3>
   <ul>
+    <li>Use <b>Shuffle</b> for another starting layout or <b>U.S. map</b> for the geographic arrangement. <b>Resume last game</b> reopens your last edit when stored on this device.</li>
     <li>Drag a state or select it by name. Its islands move with it. Nudge with the arrow keys, or hold Shift for larger steps.</li>
     <li>Rotate with <kbd>Q</kbd> and <kbd>E</kbd>, the slider or an exact angle. The editor shows clockwise degrees. Nearby matching borders snap together. Hold Alt to skip snapping.</li>
     <li>Use the + and − buttons to zoom. Drag empty space or hold Shift and drag to pan. The blue corners mark the tight square. Only a change in the larger of the two spans changes its side.</li>
-    <li><b>Auto-settle</b> tries small shifts after a drag. It keeps your angles, looks for a nearby fit and tries to shrink the square. Hold Alt on release to skip it. Undo reverses the whole move.</li>
-    <li><b>Settle now</b> tries a wider search, including after rotation or a keyboard move. A local search can get stuck. Try a different angle or move a blocking state.</li>
+    <li><b>Auto-shake</b> starts on release. All 48 states try small shifts and turns. Pieces in contact can move together. The box loosens briefly to test new fits, then tightens around the best placement.</li>
+    <li>Click <b>Shake box</b> to start another run. The score shows the best fit so far. <b>Stop</b> or Escape keeps it. The search ends after four cycles without a meaningful improvement. It can still miss better packings.</li>
+    <li>Hold Alt on release to skip shaking. Undo reverses the drag and the whole run. If a drop overlaps, the search tries to separate the states and may return a piece to its last valid position.</li>
+    <li>The inward arrows ({{shrink}}) run <b>Settle now</b> once using only translations. Use this to keep the angles you chose.</li>
     <li>Gaps and touching edges are fine. Overlaps are marked in red and block scoring. No flipping, resizing, reshaping or splitting.</li>
   </ul>
   <h3>Scoring</h3>
@@ -97,6 +104,7 @@
   <p>The map covers <b>@@TOTAL@@ km²</b>. Even a perfect fit would need a side of at least <b>@@BOUND@@ km</b>. The bundled solution has been checked for overlaps. Global optimality is open.</p>
   <h3>Compare solutions</h3>
   <p>Export a valid layout as JSON. Use the upload button to reopen a solution. The <a href="@@REPO@@#verify-a-solution" target="_blank" rel="noopener">Python judge</a> gives the official score. Any algorithm is welcome.</p>
+  <button id="best">{{trophy}} Reveal our best layout</button>
   <p class="source">Map v1 · <a href="https://www.census.gov/geographies/mapping-files/2024/geo/carto-boundary-file.html" target="_blank" rel="noopener">U.S. Census Bureau, 2024</a> · EPSG:5070 · 1 km coverage simplification. <a href="@@REPO@@/blob/main/data/states.json" target="_blank" rel="noopener">Map data</a></p>
 </dialog>
 <div role="status" id="toast" hidden></div>
@@ -104,7 +112,9 @@
 <script id="solution-data" type="application/json">@@SOLUTION@@</script>
 <script>@@CLIP@@</script>
 <script>@@ENGINE@@</script>
+<script>@@SHUFFLE@@</script>
 <script>@@SETTLE@@</script>
+<script id="shake-worker" type="text/plain">@@SHAKE@@</script>
 <script>@@APP@@</script>
 <!--
 @@LICENSES@@

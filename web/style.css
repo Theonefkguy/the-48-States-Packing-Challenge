@@ -314,6 +314,24 @@ fieldset button,
 .pair button {
   flex: 1;
 }
+#resume[hidden] {
+  display: none;
+}
+#resume,
+#best {
+  font-size: 13px;
+  color: #2952b8;
+  gap: 6px;
+}
+#resume svg {
+  width: 15px;
+  height: 15px;
+}
+#best {
+  border: 1px solid #c9cdc9;
+  padding: 10px 14px;
+  margin-top: 4px;
+}
 .pair button[aria-pressed='true'] {
   border-color: var(--blue);
   color: #264fbf;
@@ -670,6 +688,7 @@ dialog a {
 }
 
 .assist {
+  gap: 8px;
   margin-top: 13px;
 }
 .assist button {
@@ -677,6 +696,7 @@ dialog a {
   font-size: 13px;
 }
 #auto {
+  margin-right: auto;
   gap: 8px;
   padding-right: 6px;
 }
@@ -704,7 +724,8 @@ dialog a {
 }
 #settle {
   border: 1px solid #c9cdc9;
-  padding: 0 12px;
+  width: 36px;
+  padding: 0;
   background-color: var(--card);
 }
 #settle:hover {
@@ -751,5 +772,77 @@ dialog a {
   *,
   .track::before {
     transition: none;
+  }
+}
+#shake {
+  min-width: 122px;
+  background: var(--blue);
+  color: #fff;
+  padding: 0 12px;
+}
+#shake:enabled:hover {
+  background: #274ebe;
+}
+#shake span {
+  align-items: center;
+  gap: 7px;
+}
+#shake .start,
+#shake[aria-pressed='true'] .stop {
+  display: inline-flex;
+}
+#shake .stop,
+#shake[aria-pressed='true'] .start {
+  display: none;
+}
+#shake[aria-pressed='true'] {
+  background: var(--ink);
+}
+#shake .stop svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+}
+.shaking #status {
+  color: #2349aa;
+  background: #e4ebff;
+}
+.shaking #status:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.shaking #feedback {
+  color: #2349aa;
+  font-variant-numeric: tabular-nums;
+}
+.shaking #board {
+  cursor: pointer;
+}
+#rules li svg {
+  display: inline-block;
+  vertical-align: middle;
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 370px) {
+  .assist {
+    gap: 5px;
+  }
+  .assist button {
+    font-size: 12px;
+  }
+  #shake {
+    min-width: 105px;
+    padding: 0 6px;
+  }
+  #settle {
+    width: 32px;
+  }
+  #auto {
+    gap: 5px;
+    padding-right: 0;
   }
 }

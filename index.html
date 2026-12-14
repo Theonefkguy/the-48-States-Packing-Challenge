@@ -328,6 +328,24 @@ fieldset button,
 .pair button {
   flex: 1;
 }
+#resume[hidden] {
+  display: none;
+}
+#resume,
+#best {
+  font-size: 13px;
+  color: #2952b8;
+  gap: 6px;
+}
+#resume svg {
+  width: 15px;
+  height: 15px;
+}
+#best {
+  border: 1px solid #c9cdc9;
+  padding: 10px 14px;
+  margin-top: 4px;
+}
 .pair button[aria-pressed='true'] {
   border-color: var(--blue);
   color: #264fbf;
@@ -684,6 +702,7 @@ dialog a {
 }
 
 .assist {
+  gap: 8px;
   margin-top: 13px;
 }
 .assist button {
@@ -691,6 +710,7 @@ dialog a {
   font-size: 13px;
 }
 #auto {
+  margin-right: auto;
   gap: 8px;
   padding-right: 6px;
 }
@@ -718,7 +738,8 @@ dialog a {
 }
 #settle {
   border: 1px solid #c9cdc9;
-  padding: 0 12px;
+  width: 36px;
+  padding: 0;
   background-color: var(--card);
 }
 #settle:hover {
@@ -765,6 +786,78 @@ dialog a {
   *,
   .track::before {
     transition: none;
+  }
+}
+#shake {
+  min-width: 122px;
+  background: var(--blue);
+  color: #fff;
+  padding: 0 12px;
+}
+#shake:enabled:hover {
+  background: #274ebe;
+}
+#shake span {
+  align-items: center;
+  gap: 7px;
+}
+#shake .start,
+#shake[aria-pressed='true'] .stop {
+  display: inline-flex;
+}
+#shake .stop,
+#shake[aria-pressed='true'] .start {
+  display: none;
+}
+#shake[aria-pressed='true'] {
+  background: var(--ink);
+}
+#shake .stop svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+}
+.shaking #status {
+  color: #2349aa;
+  background: #e4ebff;
+}
+.shaking #status:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.shaking #feedback {
+  color: #2349aa;
+  font-variant-numeric: tabular-nums;
+}
+.shaking #board {
+  cursor: pointer;
+}
+#rules li svg {
+  display: inline-block;
+  vertical-align: middle;
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 370px) {
+  .assist {
+    gap: 5px;
+  }
+  .assist button {
+    font-size: 12px;
+  }
+  #shake {
+    min-width: 105px;
+    padding: 0 6px;
+  }
+  #settle {
+    width: 32px;
+  }
+  #auto {
+    gap: 5px;
+    padding-right: 0;
   }
 }
 </style>
@@ -927,7 +1020,7 @@ dialog a {
   </section>
   <aside>
     <section class="score">
-      <div class="row"><h2>Packing efficiency</h2>
+      <div class="row"><h2 id="scoreTitle">Packing efficiency</h2>
         <span id="status"><svg aria-hidden="true"
   class="lucide lucide-check"
   xmlns="http://www.w3.org/2000/svg"
@@ -983,10 +1076,10 @@ dialog a {
       <div id="warning" hidden></div>
     </section>
     <section class="layouts">
-      <h2>Layout</h2>
-      <div class="pair">
-        <button id="best" aria-pressed="true"><svg aria-hidden="true"
-  class="lucide lucide-trophy"
+      <div class="row">
+        <h2>Layout</h2>
+        <button id="resume" hidden><svg aria-hidden="true"
+  class="lucide lucide-history"
   xmlns="http://www.w3.org/2000/svg"
   width="24"
   height="24"
@@ -997,14 +1090,32 @@ dialog a {
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" />
-  <path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" />
-  <path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" />
-  <path d="M4 22h16" />
-  <path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" />
-  <path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" />
+  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+  <path d="M3 3v5h5" />
+  <path d="M12 7v5l4 2" />
 </svg>
- Best found</button>
+ Resume last game</button>
+      </div>
+      <div class="pair">
+        <button id="shuffle" title="Deal a new shuffled layout"><svg aria-hidden="true"
+  class="lucide lucide-shuffle"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m18 14 4 4-4 4" />
+  <path d="m18 2 4 4-4 4" />
+  <path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" />
+  <path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" />
+  <path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" />
+</svg>
+ Shuffle</button>
         <button id="original" aria-pressed="false"><svg aria-hidden="true"
   class="lucide lucide-map"
   xmlns="http://www.w3.org/2000/svg"
@@ -1024,8 +1135,8 @@ dialog a {
  U.S. map</button>
       </div>
       <div class="row assist">
-        <button role="switch" aria-checked="true" id="auto" title="Adjust nearby states after a drag"><span class="track"></span> Auto-settle</button>
-        <button id="settle" title="Try a wider local search"><svg aria-hidden="true"
+        <button role="switch" aria-checked="true" id="auto" title="Shake all 48 states after a drag"><span class="track"></span> Auto-shake</button>
+        <button id="settle" title="Settle now with translations only" aria-label="Settle now"><svg aria-hidden="true"
   class="lucide lucide-shrink"
   xmlns="http://www.w3.org/2000/svg"
   width="24"
@@ -1042,9 +1153,40 @@ dialog a {
   <path d="M15 4.2V9m0 0h4.8M15 9l6-6" />
   <path d="M9 4.2V9m0 0H4.2M9 9 3 3" />
 </svg>
- Settle now</button>
+</button>
+        <button id="shake" aria-pressed="false"><span class="start"><svg aria-hidden="true"
+  class="lucide lucide-vibrate"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m2 8 2 2-2 2 2 2-2 2" />
+  <path d="m22 8-2 2 2 2-2 2 2 2" />
+  <rect x="8" y="5" width="8" height="14" rx="2" />
+</svg>
+ Shake box</span><span class="stop"><svg aria-hidden="true"
+  class="lucide lucide-square"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="18" height="18" x="3" y="3" rx="2" />
+</svg>
+ Stop</span></button>
       </div>
-      <p id="feedback" role="status">Release a piece to adjust nearby states.</p>
+      <p id="feedback" role="status">Release a piece to shake all 48 states.</p>
     </section>
     <section class="controls">
       <div class="row"><h2><label for="state">Selected state</label></h2><span id="stateArea"></span></div>
@@ -1177,14 +1319,34 @@ dialog a {
   <path d="m6 6 12 12" />
 </svg>
 </button></div>
-  <p>Pack the 48 contiguous U.S. states into the smallest possible square. Start with the <b>U.S. map</b> or try improving <b>Best found</b>. You have unlimited time and moves.</p>
+  <p>Pack the 48 contiguous U.S. states into the smallest possible square. Each visit starts with a shuffled puzzle. Try to beat your opening score. You have unlimited time and moves.</p>
   <h3>Moving the pieces</h3>
   <ul>
+    <li>Use <b>Shuffle</b> for another starting layout or <b>U.S. map</b> for the geographic arrangement. <b>Resume last game</b> reopens your last edit when stored on this device.</li>
     <li>Drag a state or select it by name. Its islands move with it. Nudge with the arrow keys, or hold Shift for larger steps.</li>
     <li>Rotate with <kbd>Q</kbd> and <kbd>E</kbd>, the slider or an exact angle. The editor shows clockwise degrees. Nearby matching borders snap together. Hold Alt to skip snapping.</li>
     <li>Use the + and − buttons to zoom. Drag empty space or hold Shift and drag to pan. The blue corners mark the tight square. Only a change in the larger of the two spans changes its side.</li>
-    <li><b>Auto-settle</b> tries small shifts after a drag. It keeps your angles, looks for a nearby fit and tries to shrink the square. Hold Alt on release to skip it. Undo reverses the whole move.</li>
-    <li><b>Settle now</b> tries a wider search, including after rotation or a keyboard move. A local search can get stuck. Try a different angle or move a blocking state.</li>
+    <li><b>Auto-shake</b> starts on release. All 48 states try small shifts and turns. Pieces in contact can move together. The box loosens briefly to test new fits, then tightens around the best placement.</li>
+    <li>Click <b>Shake box</b> to start another run. The score shows the best fit so far. <b>Stop</b> or Escape keeps it. The search ends after four cycles without a meaningful improvement. It can still miss better packings.</li>
+    <li>Hold Alt on release to skip shaking. Undo reverses the drag and the whole run. If a drop overlaps, the search tries to separate the states and may return a piece to its last valid position.</li>
+    <li>The inward arrows (<svg aria-hidden="true"
+  class="lucide lucide-shrink"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8" />
+  <path d="M9 19.8V15m0 0H4.2M9 15l-6 6" />
+  <path d="M15 4.2V9m0 0h4.8M15 9l6-6" />
+  <path d="M9 4.2V9m0 0H4.2M9 9 3 3" />
+</svg>
+) run <b>Settle now</b> once using only translations. Use this to keep the angles you chose.</li>
     <li>Gaps and touching edges are fine. Overlaps are marked in red and block scoring. No flipping, resizing, reshaping or splitting.</li>
   </ul>
   <h3>Scoring</h3>
@@ -1193,6 +1355,26 @@ dialog a {
   <p>The map covers <b>7,803,621.29 km²</b>. Even a perfect fit would need a side of at least <b>2,793.5 km</b>. The bundled solution has been checked for overlaps. Global optimality is open.</p>
   <h3>Compare solutions</h3>
   <p>Export a valid layout as JSON. Use the upload button to reopen a solution. The <a href="https://github.com/Theonefkguy/the-48-States-Packing-Challenge#verify-a-solution" target="_blank" rel="noopener">Python judge</a> gives the official score. Any algorithm is welcome.</p>
+  <button id="best"><svg aria-hidden="true"
+  class="lucide lucide-trophy"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" />
+  <path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" />
+  <path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" />
+  <path d="M4 22h16" />
+  <path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" />
+  <path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" />
+</svg>
+ Reveal our best layout</button>
   <p class="source">Map v1 · <a href="https://www.census.gov/geographies/mapping-files/2024/geo/carto-boundary-file.html" target="_blank" rel="noopener">U.S. Census Bureau, 2024</a> · EPSG:5070 · 1 km coverage simplification. <a href="https://github.com/Theonefkguy/the-48-States-Packing-Challenge/blob/main/data/states.json" target="_blank" rel="noopener">Map data</a></p>
 </dialog>
 <div role="status" id="toast" hidden></div>
@@ -1202,244 +1384,244 @@ dialog a {
   "map": "conus-48-v1",
   "poses": {
     "AL": [
-      1219.8799201140964,
-      -750.2063219096995,
-      80.38719944451678
+      1200.8074709189177,
+      -747.1446391101755,
+      79.79268514462065
     ],
     "AR": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "AZ": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.310847152311,
+      -119.90804043811465,
+      358.98544472075685
     ],
     "CA": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.310847152311,
+      -119.90804043811465,
+      358.98544472075685
     ],
     "CO": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "CT": [
-      -71.30757668288607,
-      -191.14066380517676,
-      315.82481443694104
+      -97.65213684409991,
+      -215.74992110085628,
+      316.2573322478833
     ],
     "DE": [
-      920.1986128346637,
-      372.937405813173,
-      38.13311943144384
+      1167.0880229230668,
+      352.86699540513246,
+      42.69658747258048
     ],
     "FL": [
-      1219.8799201140964,
-      -750.2063219096995,
-      80.38719944451678
+      1200.8074709189177,
+      -747.1446391101755,
+      79.79268514462065
     ],
     "GA": [
-      1219.8799201140964,
-      -750.2063219096995,
-      80.38719944451678
+      1200.8074709189177,
+      -747.1446391101755,
+      79.79268514462065
     ],
     "IA": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "ID": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.266899347785,
+      -119.84868000639892,
+      358.9860794511899
     ],
     "IL": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "IN": [
-      -292.5247173760872,
-      -1438.291008372128,
-      353.760210986852
+      -319.98022421575797,
+      -1420.2498763741282,
+      353.28179426987793
     ],
     "KS": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "KY": [
-      -292.5247173760872,
-      -1438.291008372128,
-      353.760210986852
+      -319.98022421575797,
+      -1420.2498763741282,
+      353.28179426987793
     ],
     "LA": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "MA": [
-      2521.208237836787,
-      5844.640765707061,
-      196.97598779892715
+      2720.1612945975744,
+      5743.764843009775,
+      193.5943794346043
     ],
     "MD": [
-      1826.081905082516,
-      947.611019951381,
-      82.78741639119691
+      1957.0076789695663,
+      1049.5079655534896,
+      86.28305468327075
     ],
     "ME": [
-      -1972.2434333435808,
-      3389.056515951916,
-      262.73196973907636
+      -1949.4794296453874,
+      3403.3203989951894,
+      262.37972434473005
     ],
     "MI": [
-      1095.5466129738356,
-      -2150.9778384332317,
-      4.151514839233073
+      1095.0072022479928,
+      -2143.599925733935,
+      4.575109475020345
     ],
     "MN": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "MO": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "MS": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "MT": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.266899347785,
+      -119.84868000639892,
+      358.9860794511899
     ],
     "NC": [
-      1044.0977679694263,
-      1501.2556713156164,
-      356.44972551126955
+      1028.224905709067,
+      1462.0355831714837,
+      356.0660447226911
     ],
     "ND": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "NE": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "NH": [
-      -1972.2434333435808,
-      3389.056515951916,
-      262.73196973907636
+      -2031.6346651788474,
+      3343.605710716759,
+      263.9676406930846
     ],
     "NJ": [
-      -1189.0446186047486,
-      3103.7180601009118,
-      307.1512938680771
+      -1113.3872324575805,
+      3590.1436603265893,
+      296.16086143464725
     ],
     "NM": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "NV": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.310847152311,
+      -119.90804043811465,
+      358.98544472075685
     ],
     "NY": [
-      -71.30757668288607,
-      -191.14066380517676,
-      315.82481443694104
+      -103.74212733411832,
+      -188.76683449548642,
+      315.72260145708617
     ],
     "OH": [
-      -292.5247173760872,
-      -1438.291008372128,
-      353.760210986852
+      -319.98022421575797,
+      -1420.2498763741282,
+      353.28179426987793
     ],
     "OK": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "OR": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.266899347785,
+      -119.84868000639892,
+      358.9860794511899
     ],
     "PA": [
-      -71.30757668288607,
-      -191.14066380517676,
-      315.82481443694104
+      -105.79233570797669,
+      -212.84347953109557,
+      316.10838549711104
     ],
     "RI": [
-      -71.30757668288607,
-      -191.14066380517676,
-      315.82481443694104
+      -52.670274805684585,
+      -440.5982693267543,
+      320.49393184128127
     ],
     "SC": [
-      1219.8799201140964,
-      -750.2063219096995,
-      80.38719944451678
+      1200.8074709189177,
+      -747.1446391101755,
+      79.79268514462065
     ],
     "SD": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "TN": [
-      1044.0977679694263,
-      1501.2556713156164,
-      356.44972551126955
+      996.3799799444654,
+      1529.4402823771404,
+      354.7132094575966
     ],
     "TX": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "UT": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.310847152311,
+      -119.90804043811465,
+      358.98544472075685
     ],
     "VA": [
-      -292.5247173760872,
-      -1438.291008372128,
-      353.760210986852
+      -319.98022421575797,
+      -1420.2498763741282,
+      353.28179426987793
     ],
     "VT": [
-      818.2473727248657,
-      289.48981396853196,
-      353.3199652410247
+      831.470973217356,
+      233.61392524385292,
+      354.18055011737175
     ],
     "WA": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.266899347785,
+      -119.84868000639892,
+      358.9860794511899
     ],
     "WI": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.7968219264094,
+      -124.34495629487151,
+      359.00529935971474
     ],
     "WV": [
-      -292.5247173760872,
-      -1438.291008372128,
-      353.760210986852
+      -319.98022421575797,
+      -1420.2498763741282,
+      353.28179426987793
     ],
     "WY": [
-      2316.343115720928,
-      -129.375573101918,
-      359.005281777234
+      2303.310847152311,
+      -119.90804043811465,
+      358.98544472075685
     ]
   }
 }
@@ -1584,6 +1766,67 @@ function packingEngine(data, clipping) {
   return { parts, codes, same, validate, areas, total, evaluate, transform, overlap };
 }
 if (typeof module !== 'undefined') module.exports = packingEngine;
+</script>
+<script>'use strict';
+
+// Pack conservative envelopes so a fresh puzzle is always legal, including
+// islands. Only the starting positions and angles change, never the scale.
+function shufflePacking(data, transform, random = Math.random) {
+  const pieces = Object.entries(data.states).map(([code, state]) => {
+    const angle = random() * 360 - 180;
+    const rotate = transform([0, 0, angle]);
+    let l = Infinity,
+      b = Infinity,
+      r = -Infinity,
+      t = -Infinity;
+    for (const poly of state.polygons)
+      for (const ring of poly)
+        for (const pt of ring) {
+          const [x, y] = rotate(pt);
+          l = Math.min(l, x);
+          b = Math.min(b, y);
+          r = Math.max(r, x);
+          t = Math.max(t, y);
+        }
+    const padding = 64 + random() * 50;
+    const w = r - l + padding,
+      h = t - b + padding;
+    return { code, angle, l, b, w, h, padding, priority: random() };
+  });
+  pieces.sort((a, b) => b.priority - a.priority);
+
+  // Drop each envelope into a low gap along either side of a previous one.
+  // Jitter within the padding to keep the layout loose and irregular.
+  const width = 5120;
+  const boxes = [],
+    poses = {};
+  for (const { code, angle, l, b, w, h, padding } of pieces) {
+    const slots = [0, width - w];
+    for (const box of boxes) slots.push(box.right, box.left - w);
+    let x = 0,
+      y = 0,
+      lowest = Infinity;
+    for (const left of slots) {
+      if (left < 0 || left + w > width) continue;
+      let bottom = 0;
+      for (const box of boxes) {
+        if (left < box.right - 1e-7 && left + w > box.left + 1e-7)
+          bottom = Math.max(bottom, box.top);
+      }
+      const rank = bottom + 110 * random();
+      if (rank < lowest) {
+        x = left;
+        y = bottom;
+        lowest = rank;
+      }
+    }
+    boxes.push({ left: x, right: x + w, top: y + h });
+    const offset = () => padding * (0.2 + 0.6 * random());
+    poses[code] = [x - l + offset(), y - b + offset(), angle];
+  }
+  return poses;
+}
+if (typeof module !== 'undefined') module.exports = shufflePacking;
 </script>
 <script>'use strict';
 
@@ -1825,6 +2068,453 @@ function settlePacking({ parts, errors, focus, previous, manual = false }) {
 }
 if (typeof module !== 'undefined') module.exports = settlePacking;
 </script>
+<script id="shake-worker" type="text/plain">'use strict';
+
+// The same solver runs in a Web Worker and in the regression tests.
+// A step is a randomized sweep over every rigid body. Candidates use
+// the frozen polygon edges, including all detached components.
+function makeShake(data, input, seed = 1, errors = [], focus = '', previous = null) {
+  const codes = Object.keys(data.states);
+  const rad = Math.PI / 180;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const noise = () => 2 * random() - 1;
+  const same = (p, q) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2];
+  const outside = (a, b) => a.r < b.l || b.r < a.l || a.t < b.b || b.t < a.b;
+
+  // Consecutive edge ranges form a bounding volume hierarchy. Refit it
+  // in place after rotation. Trials require no polygon reconstruction.
+  function body(code) {
+    const raw = [],
+      next = [],
+      starts = [];
+    for (const poly of data.states[code].polygons) {
+      starts.push(raw.length);
+      for (const ring of poly) {
+        const start = raw.length;
+        for (let j = 0; j < ring.length - 1; j++) {
+          raw.push(...ring[j]);
+          next.push(j === ring.length - 2 ? start : raw.length);
+        }
+      }
+    }
+    const source = new Float64Array(raw);
+    const xy = new Float64Array(raw.length);
+    const tree = (lo, hi) => {
+      const a = { lo, hi, l: 0, b: 0, r: 0, t: 0 };
+      if (hi - lo > 12) {
+        const m = ((lo + hi) >> 2) * 2;
+        a.left = tree(lo, m);
+        a.right = tree(m, hi);
+      }
+      return a;
+    };
+    const root = tree(0, raw.length);
+    function refit(a) {
+      if (a.left) {
+        const x = a.left,
+          y = a.right;
+        refit(x);
+        refit(y);
+        a.l = Math.min(x.l, y.l);
+        a.b = Math.min(x.b, y.b);
+        a.r = Math.max(x.r, y.r);
+        a.t = Math.max(x.t, y.t);
+      } else {
+        let l = Infinity,
+          b = Infinity,
+          r = -Infinity,
+          t = -Infinity;
+        for (let i = a.lo; i < a.hi; i += 2) {
+          const j = next[i >> 1];
+          l = Math.min(l, xy[i], xy[j]);
+          r = Math.max(r, xy[i], xy[j]);
+          b = Math.min(b, xy[i + 1], xy[j + 1]);
+          t = Math.max(t, xy[i + 1], xy[j + 1]);
+        }
+        a.l = l;
+        a.b = b;
+        a.r = r;
+        a.t = t;
+      }
+    }
+    return {
+      code,
+      root,
+      xy,
+      next,
+      starts,
+      pose: null,
+      set(p) {
+        if (this.pose === p) return;
+        this.pose = p;
+        const a = (((p[2] % 360) + 360) % 360) * rad;
+        let c = Math.cos(a),
+          s = Math.sin(a);
+        if (p[2] % 90 === 0) {
+          c = Math.round(c);
+          s = Math.round(s);
+        }
+        for (let i = 0; i < xy.length; i += 2) {
+          xy[i] = source[i] * c - source[i + 1] * s + p[0];
+          xy[i + 1] = source[i] * s + source[i + 1] * c + p[1];
+        }
+        refit(root);
+      },
+    };
+  }
+
+  function inside(shape, node, x, y) {
+    if (node.r < x || node.t <= y || node.b > y) return false;
+    if (node.left) return inside(shape, node.left, x, y) !== inside(shape, node.right, x, y);
+    const p = shape.xy;
+    let parity = false;
+    for (let i = node.lo; i < node.hi; i += 2) {
+      const j = shape.next[i >> 1];
+      if (
+        p[i + 1] > y !== p[j + 1] > y &&
+        p[i] + ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) > x
+      )
+        parity = !parity;
+    }
+    return parity;
+  }
+  function crosses(A, a, B, b) {
+    if (outside(a, b)) return false;
+    if (a.left && (!b.left || a.hi - a.lo > b.hi - b.lo))
+      return crosses(A, a.left, B, b) || crosses(A, a.right, B, b);
+    if (b.left) return crosses(A, a, B, b.left) || crosses(A, a, B, b.right);
+    const p = A.xy,
+      q = B.xy;
+    for (let i = a.lo; i < a.hi; i += 2) {
+      const u = A.next[i >> 1],
+        x = p[i],
+        y = p[i + 1],
+        dx = p[u] - x,
+        dy = p[u + 1] - y;
+      const l = Math.min(x, p[u]),
+        r = Math.max(x, p[u]),
+        t = Math.max(y, p[u + 1]),
+        bottom = Math.min(y, p[u + 1]);
+      for (let j = b.lo; j < b.hi; j += 2) {
+        const v = B.next[j >> 1],
+          X = q[j],
+          Y = q[j + 1],
+          U = q[v],
+          V = q[v + 1];
+        if (
+          l > Math.max(X, U) ||
+          r < Math.min(X, U) ||
+          bottom > Math.max(Y, V) ||
+          t < Math.min(Y, V)
+        )
+          continue;
+        const f = dx * (Y - y) - dy * (X - x),
+          g = dx * (V - y) - dy * (U - x);
+        if (f * g > 0) continue;
+        const h = (U - X) * (y - Y) - (V - Y) * (x - X);
+        const k = (U - X) * (p[u + 1] - Y) - (V - Y) * (p[u] - X);
+        if (h * k <= 0) return true;
+      }
+    }
+    return false;
+  }
+  function collides(a, b) {
+    if (outside(a.root, b.root) || same(a.pose, b.pose)) return false;
+    if (crosses(a, a.root, b, b.root)) return true;
+    for (const i of a.starts) if (inside(b, b.root, a.xy[i], a.xy[i + 1])) return true;
+    for (const i of b.starts) if (inside(a, a.root, b.xy[i], b.xy[i + 1])) return true;
+    return false;
+  }
+  const all = codes.map(body);
+  const order = all.slice();
+  function snapshot() {
+    return Object.fromEntries(all.map((a) => [a.code, a.pose]));
+  }
+  function restore(poses) {
+    for (const a of all) a.set(poses[a.code]);
+  }
+  function bounds(group = all) {
+    let l = Infinity,
+      b = Infinity,
+      r = -Infinity,
+      t = -Infinity;
+    for (const a of group) {
+      const g = a.root;
+      l = Math.min(l, g.l);
+      r = Math.max(r, g.r);
+      b = Math.min(b, g.b);
+      t = Math.max(t, g.t);
+    }
+    return { cx: (l + r) / 2, cy: (b + t) / 2, side: Math.max(r - l, t - b), w: r - l, h: t - b };
+  }
+  function turn(p, cx, cy, dx, dy, degrees) {
+    const theta = degrees * rad,
+      c = Math.cos(theta),
+      s = Math.sin(theta);
+    const x = p[0] - cx,
+      y = p[1] - cy;
+    return [cx + dx + x * c - y * s, cy + dy + x * s + y * c, (p[2] + degrees) % 360];
+  }
+  function free(group) {
+    for (const a of group) {
+      if (Math.abs(a.pose[0]) > 1e6 || Math.abs(a.pose[1]) > 1e6) return false;
+      for (const b of all) if (!group.includes(b) && collides(a, b)) return false;
+    }
+    return true;
+  }
+  // If a drop cut across a neighbor, first find a feasible starting point.
+  // Keep the last legal pose as a candidate for a deeply buried piece.
+  function recover() {
+    const byCode = Object.fromEntries(all.map((a) => [a.code, a]));
+    const pending = errors.slice();
+    for (const [i, j] of pending) {
+      if (!collides(byCode[i], byCode[j])) continue;
+      const pair = j === focus ? [j, i] : [i, j];
+      let chosen = null;
+      for (const name of pair) {
+        const a = byCode[name],
+          start = a.pose,
+          g = bounds([a]);
+        const tryPose = (p, dist) => {
+          if ((!chosen || dist < chosen.cost) && p) {
+            a.set(p);
+            if (free([a])) chosen = { a, p, cost: dist };
+          }
+        };
+        if (name === focus && previous)
+          tryPose(previous, Math.hypot(previous[0] - start[0], previous[1] - start[1]));
+        for (const other of all)
+          if (other !== a && other.pose[2] === start[2])
+            tryPose(other.pose, Math.hypot(other.pose[0] - start[0], other.pose[1] - start[1]));
+        const radius = Math.max(90, Math.min(420, g.side * 0.72));
+        for (let d = 3; d <= radius; d = d * 1.35 + 3) {
+          if (chosen && d >= chosen.cost) break;
+          for (let n = 0; n < 20; n++) {
+            const t = (n * Math.PI) / 10;
+            for (const r of [0, 5, -5]) {
+              tryPose(
+                turn(start, g.cx, g.cy, d * Math.cos(t), d * Math.sin(t), r),
+                d + Math.abs(r) * g.side * rad * 0.5,
+              );
+            }
+          }
+        }
+        a.set(start);
+      }
+      if (!chosen) return false;
+      chosen.a.set(chosen.p);
+    }
+    return true;
+  }
+  restore(input);
+  if (errors.length && !recover()) return null;
+  let best = { poses: snapshot(), box: bounds() },
+    round = 0,
+    stale = 0,
+    phaseStart = best.box.side;
+  let attempted = 0,
+    accepted = 0;
+  const block = 22;
+  const remember = (box) => {
+    if (box.side < best.box.side - 1e-7) {
+      best = { poses: snapshot(), box };
+    }
+  };
+
+  // A coherent rotation carries an interlocked set through a narrow
+  // orientation without having to pull its common borders apart first.
+  function orient(angle, allowance, impulse) {
+    const base = snapshot(),
+      p = bounds();
+    let chosen = base,
+      smallest = p;
+    for (const d of [angle, -angle]) {
+      for (const a of all) a.set(turn(base[a.code], p.cx, p.cy, 0, 0, d));
+      const q = bounds();
+      if (
+        q.side < smallest.side - 1e-7 &&
+        all.every((a) => Math.max(Math.abs(a.pose[0]), Math.abs(a.pose[1])) <= 1e6)
+      ) {
+        chosen = snapshot();
+        smallest = q;
+      }
+    }
+    restore(chosen);
+    remember(smallest);
+    if (chosen === base && impulse !== 0) {
+      for (const a of all) a.set(turn(base[a.code], p.cx, p.cy, 0, 0, impulse));
+      if (
+        bounds().side > allowance ||
+        all.some((a) => Math.max(Math.abs(a.pose[0]), Math.abs(a.pose[1])) > 1e6)
+      )
+        restore(base);
+    }
+  }
+
+  // Trials rotate about the moving group's center. Pressure on extremal
+  // sides competes with a lateral impulse that fades over each cycle.
+  function sweepGroup(group, box, step, heat, wind, ceiling) {
+    const g = bounds(group),
+      p = group[0].pose;
+    const x = box.cx - g.cx,
+      y = box.cy - g.cy,
+      dist = Math.hypot(x, y) || 1;
+    const nx = x / dist,
+      ny = y / dist;
+    const size = Math.max(1, g.side);
+    const angular = Math.min(7, (step * 95) / size);
+    const length = Math.min(step, size * 0.16);
+    const dx = length * (nx * 0.55 + heat * (wind[0] + noise() * 0.85));
+    const dy = length * (ny * 0.55 + heat * (wind[1] + noise() * 0.85));
+    const z = angular * (0.35 + 0.65 * random());
+    let choice = p,
+      result = box;
+    const energy = (q) => q.side + 0.035 * (q.w + q.h);
+    let cost = energy(box);
+    const baseX = g.cx - box.cx,
+      baseY = g.cy - box.cy;
+    const test = (u, v, d) => {
+      attempted++;
+      const candidate = turn(p, g.cx, g.cy, u, v, d);
+      for (const a of group) a.set(candidate);
+      if (!free(group)) return;
+      const q = bounds();
+      if (q.side > ceiling) return;
+      remember(q);
+      const compression = Math.hypot(baseX + u, baseY + v) - dist;
+      const value = energy(q) + 0.075 * compression + heat * length * 0.7 * noise();
+      if (value < cost) {
+        cost = value;
+        choice = candidate;
+        result = q;
+      }
+    };
+    test(dx, dy, z);
+    test(dx, dy, -z);
+    test(length * nx, length * ny, 0);
+    test(0, 0, z);
+    test(0, 0, -z);
+    if (heat > 0.1) test(length * noise(), length * noise(), angular * noise());
+    for (const a of group) a.set(choice);
+    if (choice !== p) accepted += group.length;
+    return result;
+  }
+
+  // A piece can carry neighbors that block its path. Propagate a common
+  // rigid impulse through those contacts, then check the new outer boundary.
+  function push(first, box, length, heat, ceiling) {
+    const g = bounds([first]);
+    const angle = random() * 2 * Math.PI;
+    const dx = length * Math.cos(angle),
+      dy = length * Math.sin(angle);
+    const turnBy = noise() * Math.min(2.5, length * 0.08);
+    const moved = new Map(),
+      queue = [first];
+    function carry(a) {
+      moved.set(a, a.pose);
+      a.set(turn(a.pose, g.cx, g.cy, dx, dy, turnBy));
+    }
+    carry(first);
+    let blocked = false;
+    for (const a of queue) {
+      if (
+        moved.size > all.length * 0.65 ||
+        Math.max(Math.abs(a.pose[0]), Math.abs(a.pose[1])) > 1e6
+      ) {
+        blocked = true;
+        break;
+      }
+      for (const b of all)
+        if (!moved.has(b) && collides(a, b)) {
+          queue.push(b);
+          carry(b);
+        }
+    }
+    const q = bounds();
+    if (!blocked && q.side <= ceiling) {
+      remember(q);
+      if (q.side < box.side || (q.side - box.side < length * heat && random() < heat * 0.6)) {
+        accepted += queue.length;
+        return q;
+      }
+    }
+    for (const [a, pose] of moved) a.set(pose);
+    return box;
+  }
+
+  function step() {
+    const i = round % block;
+    if (i === 0) restore(best.poses);
+    const cooling = 1 - i / (block - 1);
+    const amplitude = [1, 0.45, 0.11, 0.022][stale];
+    const stepSize = (0.15 + 24 * cooling ** 1.85) * amplitude;
+    const heat = cooling * cooling;
+    const wind = [Math.cos(round * 1.65) * 0.9, Math.sin(round * 2.08) * 0.9];
+    const ceiling = best.box.side + Math.max(0.1, stepSize * 4);
+    if (bounds().side > ceiling) restore(best.poses);
+    orient(
+      Math.min(1.5, stepSize * 0.08),
+      ceiling,
+      Math.sin(round * 1.65 + 0.6) * 0.56 * amplitude * heat,
+    );
+    let box = bounds();
+    for (let n = order.length - 1; n > 0; n--) {
+      const j = Math.floor(random() * (n + 1));
+      [order[n], order[j]] = [order[j], order[n]];
+    }
+    for (const a of order) box = sweepGroup([a], box, stepSize, heat, wind, ceiling);
+    if (i % 3 === 1) {
+      const groups = new Map();
+      for (const a of all) {
+        const id = a.pose.join(',');
+        if (!groups.has(id)) groups.set(id, []);
+        groups.get(id).push(a);
+      }
+      for (const group of groups.values())
+        if (group.length > 1 && group.length < all.length)
+          box = sweepGroup(group, box, stepSize, heat, wind, ceiling);
+    }
+    for (let j = 0; j < 4; j++) box = push(order[j], box, stepSize, heat, ceiling);
+    round++;
+    if (round % block === 0) {
+      // Require successively finer unsuccessful passes before stopping.
+      const gained = phaseStart - best.box.side;
+      stale = gained >= 0.05 ? 0 : stale + 1;
+      phaseStart = best.box.side;
+    }
+    const done = stale === 4;
+    if (done) {
+      restore(best.poses);
+      box = best.box;
+    }
+    return { round, done, attempted, accepted, poses: snapshot(), box, best };
+  }
+  return { step };
+}
+if (typeof module !== 'undefined') module.exports = makeShake;
+else {
+  self.onmessage = ({ data: m }) => {
+    const run = makeShake(m.data, m.input, m.seed, m.errors, m.focus, m.previous);
+    if (!run) {
+      self.postMessage({ noFit: true });
+      return;
+    }
+    function batch() {
+      const start = performance.now();
+      let frame = run.step();
+      // Show each early kick. Later, spend most of the time refining.
+      while (frame.round > 95 && !frame.done && performance.now() - start < 15) frame = run.step();
+      self.postMessage(frame);
+      if (!frame.done)
+        setTimeout(batch, Math.max(0, (frame.round < 96 ? 32 : 17) - (performance.now() - start)));
+    }
+    batch();
+  };
+}
+</script>
 <script>'use strict';
 
 const $ = (id) => document.getElementById(id);
@@ -1855,15 +2545,23 @@ for (const k of codes.slice().sort((a, b) => names[a].name.localeCompare(names[b
   $('state').add(new Option(names[k].name + ' (' + k + ')', k));
 }
 
-let poses = best,
-  autoSettle = true;
+const presets = new WeakSet([original, best]);
+function freshLayout() {
+  const layout = shufflePacking(data, transform);
+  presets.add(layout);
+  return layout;
+}
+let poses = freshLayout(),
+  draft = null,
+  autoShake = true;
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
-const autoKey = storageKey + '.autoSettle';
-let motion = null;
+const autoKey = storageKey + '.autoShake';
+let motion = null,
+  shaking = null;
 try {
-  autoSettle = localStorage.getItem(autoKey) !== 'off';
-  const draft = localStorage.getItem(storageKey);
-  if (draft) poses = validate(JSON.parse(draft));
+  autoShake = localStorage.getItem(autoKey) !== 'off';
+  const saved = localStorage.getItem(storageKey);
+  if (saved) draft = validate(JSON.parse(saved));
 } catch {
   /* Private browsing can disable storage. */
 }
@@ -1938,6 +2636,14 @@ function finishMotion() {
   scheduleDraw();
 }
 function scene() {
+  if (shaking?.frame && !motionPreference.matches) {
+    const { box, poses: preview } = shaking.frame;
+    // Allow a little room for the kicks. The solid frame always measures
+    // the current sample, while the score card tracks the incumbent.
+    const side = Math.max(box.side, view.side * 0.84 + box.side * 0.16);
+    view = { cx: box.cx, cy: box.cy, side, zoom: 1 };
+    return { box, preview };
+  }
   if (!motion) return { box: stats };
   const time = performance.now() - motion.start;
   if (time >= motion.duration || motionPreference.matches) {
@@ -2040,7 +2746,7 @@ function drawFrame(box, ghost, fade) {
 }
 function draw() {
   if (!width) return;
-  const { box, delta, ghost, fade } = scene();
+  const { box, delta, ghost, fade, preview } = scene();
   scale = (usableWidth() * view.zoom) / view.side;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, width);
@@ -2065,7 +2771,16 @@ function draw() {
   ctx.translate(-view.cx, -view.cy);
   ctx.lineJoin = 'round';
   for (const k of order) {
-    if (delta?.[k]) {
+    if (preview) {
+      // Use a rigid change of basis on each state's full path. Detached
+      // polygons and the mainland get exactly the same translation and spin.
+      const [x, y, a] = preview[k],
+        [u, v, b] = parts[k].pose;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(((a - b) * Math.PI) / 180);
+      ctx.translate(-u, -v);
+    } else if (delta?.[k]) {
       ctx.save();
       ctx.translate(...delta[k]);
     }
@@ -2079,20 +2794,22 @@ function draw() {
     ctx.strokeStyle = '#26333b';
     ctx.lineWidth = (k === selection || k === hover ? 2.35 : Math.max(0.62, width / 810)) / scale;
     ctx.stroke(path);
-    if (delta?.[k]) {
+    if (preview) ctx.restore();
+    else if (delta?.[k]) {
       ctx.strokeStyle = 'rgba(52,95,213,' + fade + ')';
       ctx.lineWidth = 2.4 / scale;
       ctx.stroke(path);
       ctx.restore();
     }
   }
-  for (const k of bad) {
-    ctx.fillStyle = '#fe363661';
-    ctx.fill(pathOf(k), 'evenodd');
-    ctx.strokeStyle = '#c51914';
-    ctx.lineWidth = 2.3 / scale;
-    ctx.stroke(pathOf(k));
-  }
+  if (!preview)
+    for (const k of bad) {
+      ctx.fillStyle = '#fe363661';
+      ctx.fill(pathOf(k), 'evenodd');
+      ctx.strokeStyle = '#c51914';
+      ctx.lineWidth = 2.3 / scale;
+      ctx.stroke(pathOf(k));
+    }
   ctx.restore();
   if (labels) {
     ctx.fillStyle = '#142837';
@@ -2106,7 +2823,7 @@ function draw() {
       );
       if (size < 6 || (tiny && size < 7.8 && k !== selection)) continue;
       const [dx, dy] = delta?.[k] || [0, 0];
-      const [a, b] = parts[k].label;
+      const [a, b] = preview ? transform(preview[k])(names[k].label) : parts[k].label;
       const [x, y] = screen([a + dx, b + dy]);
       ctx.font = '750 ' + size + 'px "DM Sans",sans-serif';
       if (tiny || k === 'FL') {
@@ -2119,8 +2836,8 @@ function draw() {
   }
   drawFrame(box, drag?.k && drag.moving ? drag.before : ghost, fade ?? 1);
   $('zoom').textContent = Math.round(view.zoom * 100) + '%';
-  $('minus').disabled = view.zoom <= 0.5;
-  $('plus').disabled = view.zoom >= 10;
+  $('minus').disabled = !!shaking || view.zoom <= 0.5;
+  $('plus').disabled = !!shaking || view.zoom >= 10;
 }
 function hit(x, y) {
   const [u, v] = world(x, y);
@@ -2170,12 +2887,11 @@ function update() {
   $('export').disabled = !!bad.size;
   $('undo').disabled = !undo.length;
   $('redo').disabled = !redo.length;
-  for (const [key, target] of [
-    ['best', best],
-    ['original', original],
-  ]) {
-    $(key).setAttribute('aria-pressed', String(codes.every((k) => same(poses[k], target[k]))));
-  }
+  $('original').setAttribute(
+    'aria-pressed',
+    String(codes.every((k) => same(poses[k], original[k]))),
+  );
+  $('resume').hidden = !draft || poses === draft;
   controls();
   scheduleDraw();
 }
@@ -2199,10 +2915,10 @@ function feedback(text, tone = '') {
   $('feedback').dataset.tone = tone;
 }
 function showAuto() {
-  $('auto').setAttribute('aria-checked', String(autoSettle));
+  $('auto').setAttribute('aria-checked', String(autoShake));
   feedback(
-    autoSettle
-      ? 'Release a piece to adjust nearby states.'
+    autoShake
+      ? 'Release a piece to shake all 48 states.'
       : 'Manual placement. The square still follows.',
   );
 }
@@ -2213,6 +2929,10 @@ function fit() {
   scheduleDraw();
 }
 function save() {
+  // Previewing a preset or dealing a fresh board must not replace a player's work.
+  if (presets.has(poses)) return;
+  draft = poses;
+  $('resume').hidden = true;
   try {
     localStorage.setItem(storageKey, JSON.stringify(documentFor(poses)));
   } catch {}
@@ -2289,8 +3009,135 @@ function settle({ manual = false, previous = null, before = stats, skip = false 
   }
   scheduleDraw();
 }
+// The worker runs complete, collision-tested sweeps off the UI thread.
+// The main editor keeps its own stable geometry until a run is committed.
+function setRunning(active) {
+  document.body.classList.toggle('shaking', active);
+  $('shake').setAttribute('aria-pressed', String(active));
+  $('shake').title = active ? 'Stop and keep the best placement (Esc)' : 'Shake all 48 states';
+  $('scoreTitle').textContent = active ? 'Best this run' : 'Packing efficiency';
+  for (const k of ['state', 'settle', 'plus', 'minus', 'fit', 'zoom', 'import'])
+    $(k).disabled = active;
+  if (active) {
+    $('turn').disabled = true;
+    $('status').textContent = 'Shaking';
+    $('export').disabled = true;
+    $('warning').hidden = true;
+    $('redo').disabled = true;
+    $('undo').disabled = false;
+    document.querySelector('.score').classList.remove('invalid');
+  }
+}
+
+function stopShake(reason = 'stopped') {
+  const job = shaking;
+  if (!job) return;
+  shaking = null;
+  job.worker.terminate();
+  setRunning(false);
+  // Recheck the best frame using the independent clipping implementation.
+  // Keep an earlier valid checkpoint in case of a numerical disagreement.
+  let chosen = null;
+  for (const candidate of job.checkpoints) {
+    const s = evaluate(candidate.poses);
+    if (!s.errors.length && (job.start.errors.length || s.side <= job.start.side + 1e-7)) {
+      chosen = candidate.poses;
+      break;
+    }
+  }
+  if (chosen && codes.some((k) => !same(poses[k], chosen[k]))) {
+    if (!job.afterDrag) record();
+    poses = chosen;
+  }
+  update();
+  commit(true);
+  const gain = job.start.side - stats.side;
+  if (reason === 'error') feedback('Search interrupted. Kept the last checked fit.', 'alert');
+  else if (bad.size) feedback('No clear starting fit. Separate the red states.', 'alert');
+  else if (job.start.errors.length)
+    feedback('Overlap cleared · ' + fmt(stats.side) + ' km', 'good');
+  else if (gain > 0.0001)
+    feedback(
+      (reason === 'done' ? 'Settled' : 'Stopped') +
+        ' · ' +
+        fmt(gain, gain < 0.1 ? 4 : 2) +
+        ' km tighter',
+      'good',
+    );
+  else
+    feedback(
+      reason === 'done'
+        ? 'Settled · No tighter fit found this run.'
+        : 'Stopped · Kept the best fit.',
+    );
+}
+
+function shakeBox({ afterDrag = false, previous = null } = {}) {
+  if (shaking || drag) return;
+  finishMotion();
+  clearHover();
+  fit();
+  const source = $('shake-worker').textContent;
+  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+  let worker;
+  try {
+    worker = new Worker(url);
+  } catch {
+    feedback('Shake unavailable. Use the inward arrows for a quick fit.', 'alert');
+    return;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const job = { worker, afterDrag, start: stats, checkpoints: [], frame: null };
+  shaking = job;
+  setRunning(true);
+  feedback(stats.errors.length ? 'Finding a clear starting fit…' : 'Starting all 48 states…');
+  worker.onerror = () => {
+    if (shaking === job) stopShake('error');
+  };
+  worker.onmessage = ({ data: sample }) => {
+    if (shaking !== job) return;
+    if (sample.noFit) {
+      stopShake('noFit');
+      return;
+    }
+    job.frame = sample;
+    const side = sample.best.box.side;
+    if (!job.checkpoints.length || side < job.checkpoints[0].box.side) {
+      job.checkpoints.unshift(sample.best);
+      if (job.checkpoints.length > 6) job.checkpoints.pop();
+      const score = (engine.total * 100) / side ** 2;
+      $('percent').textContent = fmt(score);
+      $('fill').style.width = score + '%';
+      $('side').textContent = fmt(side) + ' km';
+    }
+    if (sample.done) {
+      stopShake('done');
+      return;
+    }
+    if (sample.round === 1 || sample.round - job.lastRound >= 5) {
+      job.lastRound = sample.round;
+      feedback(
+        'Round ' + fmt(sample.round, 0) + ' · ' + fmt(sample.attempted, 0) + ' moves tested',
+      );
+    }
+    if (!motionPreference.matches) scheduleDraw();
+  };
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  worker.postMessage({
+    data,
+    input: poses,
+    errors: stats.errors,
+    focus: selection,
+    previous,
+    seed,
+  });
+}
+$('shake').onclick = () => (shaking ? stopShake() : shakeBox());
+window.addEventListener('pagehide', () => stopShake());
 function loadLayout(next) {
   if (drag) return;
+  stopShake();
   finishMotion();
   showAuto();
   record();
@@ -2300,6 +3147,12 @@ function loadLayout(next) {
   commit(true);
 }
 function historyMove(from, to) {
+  if (shaking) {
+    const prior = poses,
+      automatic = shaking.afterDrag;
+    stopShake();
+    if (!automatic && prior === poses) return;
+  }
   if (!from.length || drag) return;
   finishMotion();
   showAuto();
@@ -2314,7 +3167,7 @@ function move(pose) {
   update();
 }
 function rotate(deg, action = '') {
-  if (!selection || drag || !Number.isFinite(deg)) return;
+  if (!selection || drag || shaking || !Number.isFinite(deg)) return;
   const p = parts[selection].label,
     q = transform([0, 0, deg])(names[selection].label);
   finishMotion();
@@ -2327,7 +3180,7 @@ function turn(deg) {
   if (selection) rotate(poses[selection][2] + deg, 'turn' + selection);
 }
 function zoom(factor, x = width / 2, y = width / 2) {
-  if (drag) return;
+  if (drag || shaking) return;
   finishMotion();
   const [u, v] = world(x, y);
   view.zoom = Math.min(10, Math.max(0.5, view.zoom * factor));
@@ -2344,6 +3197,10 @@ function clearHover() {
 }
 canvas.addEventListener('pointerdown', (e) => {
   if (drag || e.button !== 0) return;
+  if (shaking) {
+    stopShake();
+    return;
+  }
   e.preventDefault();
   finishMotion();
   canvas.focus({ preventScroll: true });
@@ -2369,7 +3226,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const [x, y] = pointer(e);
   if (!drag) {
-    if (motion || e.pointerType === 'touch') return;
+    if (shaking || motion || e.pointerType === 'touch') return;
     const k = hit(x, y);
     if (hover !== k) {
       hover = k;
@@ -2391,8 +3248,8 @@ canvas.addEventListener('pointermove', (e) => {
   if (!drag.moving && drag.k) {
     record();
     feedback(
-      autoSettle && !e.altKey
-        ? 'Release to settle · Hold Alt to skip'
+      autoShake && !e.altKey
+        ? 'Release to shake · Hold Alt to skip'
         : 'Release to place without adjustments.',
     );
   }
@@ -2440,11 +3297,12 @@ function release(e) {
   const finished = drag;
   drag = null;
   if (finished.k && finished.moving) {
-    settle({
-      previous: finished.pose,
-      before: finished.before,
-      skip: !autoSettle || e.altKey || e.type === 'pointercancel',
-    });
+    if (autoShake && !e.altKey && e.type !== 'pointercancel') {
+      // History was recorded at the first movement. Include all subsequent
+      // shaking in the same undo step. Keep new edits isolated from old runs.
+      save();
+      shakeBox({ afterDrag: true, previous: finished.pose });
+    } else settle({ before: finished.before, skip: true });
   }
   clearHover();
 }
@@ -2477,10 +3335,11 @@ $('degrees').onchange = (e) => {
   controls();
 };
 $('auto').onclick = () => {
-  autoSettle = !autoSettle;
+  if (shaking) stopShake();
+  autoShake = !autoShake;
   showAuto();
   try {
-    localStorage.setItem(autoKey, autoSettle ? 'on' : 'off');
+    localStorage.setItem(autoKey, autoShake ? 'on' : 'off');
   } catch {}
 };
 $('settle').onclick = () => {
@@ -2496,7 +3355,14 @@ $('redo').onclick = () => historyMove(redo, undo);
 $('plus').onclick = () => zoom(1.25);
 $('minus').onclick = () => zoom(0.8);
 $('zoom').onclick = $('fit').onclick = fit;
-$('best').onclick = () => loadLayout(best);
+$('shuffle').onclick = () => loadLayout(freshLayout());
+$('resume').onclick = () => {
+  if (draft) loadLayout(draft);
+};
+$('best').onclick = () => {
+  $('rules').close();
+  loadLayout(best);
+};
 $('original').onclick = () => loadLayout(original);
 $('how').onclick = () => $('rules').showModal();
 $('close').onclick = () => $('rules').close();
@@ -2513,6 +3379,10 @@ document.addEventListener('keydown', (e) => {
       e.preventDefault();
       $(e.shiftKey ? 'redo' : 'undo').click();
     }
+    return;
+  }
+  if (shaking) {
+    if (key === 'escape') stopShake();
     return;
   }
   if (key === 'escape') {
@@ -2536,7 +3406,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 $('export').onclick = () => {
-  if (stats.errors.length) return;
+  if (shaking || stats.errors.length) return;
   const file = new Blob([JSON.stringify(documentFor(poses), null, 2) + '\n'], {
     type: 'application/json',
   });

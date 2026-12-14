@@ -2,34 +2,43 @@
 
 How small a square can hold all 48 contiguous U.S. states? You can slide and rotate the states. Every coastline, shared border and island travels with its state.
 
-**[Play in your browser](https://theonefkguy.github.io/the-48-States-Packing-Challenge/)** · [Standard map](data/states.json) · [Best placement](solutions/best.json) · [Verification result](solutions/score.json)
+**[Play in your browser](https://theonefkguy.github.io/the-48-States-Packing-Challenge/)** · [Standard map](data/states.json)
 
-[![A square packed with 48 colored state outlines and a score of 82.35 percent](docs/challenge.png)](https://theonefkguy.github.io/the-48-States-Packing-Challenge/)
+[![A shuffled opening with all 48 states ready to move](docs/challenge.png)](https://theonefkguy.github.io/the-48-States-Packing-Challenge/)
+
+## Play
+
+Each visit starts with a fresh, legal mix of all 48 states, usually around 30% efficiency. **Shuffle** deals a new puzzle. **U.S. map** restores the geographic arrangement. If this browser has a saved edit, **Resume last game** brings it back. Looking at a preset leaves that save intact.
+
+Drag a piece, use the state menu for tiny islands, or use the arrow keys to nudge a selected state. Shift makes each nudge 10 km. Rotate with Q and E, the slider or an exact angle. Hold Alt while dragging to bypass automatic alignment with a matching border.
+
+The blue corners follow the tightest axis-aligned square. A dashed outline marks the previous square during a drag. Moving an interior state can leave the side unchanged when the outermost span stays the same. Zoom changes the view only.
+
+**Auto-shake** starts when you release a piece. All 48 states try translations and rotations. The square can expand temporarily while the search explores new fits. The score tracks the best fit of the run. The search stops after four consecutive cycles that each shorten the side by less than 50 meters. **Stop** or Escape ends a run early and keeps the best checked layout. **Shake box** starts a new run.
+
+Turn off **Auto-shake** to play by hand, or hold Alt on release to skip it once. The switch is saved in your browser. The inward arrows run **Settle now**, a local search that preserves the angles you chose. If a drop leaves an overlap, the automatic search tries to separate the pieces and can return the dropped state to its previous position. Undo reverses a drag and the whole automatic run together.
+
+Use the upload button to open a placement and **Export solution** to save a valid one. You can also [download the standalone page](https://github.com/Theonefkguy/the-48-States-Packing-Challenge/releases/download/v1.2.0/48-states-packing-challenge.html) and play offline.
 
 ## Best found
 
+<details>
+<summary>Reveal our verified score and layout</summary>
+
 | Measure | Result |
 | --- | ---: |
-| Packing efficiency | **82.34803210%** |
-| Square side | **3,078.374691 km** |
+| Packing efficiency | **82.36487833%** |
+| Square side | **3,078.059863 km** |
 | Total area of the frozen polygons | 7,803,621.288596 km² |
 | Lower bound from area alone | 2,793.496248 km |
 | State pairs tested | 1,128 |
 | Interior overlaps | 0 |
 
-The global optimum is open. This placement keeps 25 western and central states in their original relative positions. The smallest square enclosing that block alone matches the side length above to six decimal places. All 23 remaining states fit in the space around it. To improve this result, try breaking up that particular block. [Search method and bound](docs/search.md)
+In the editor, open **How to play** and choose **Reveal our best layout**. The [placement](solutions/best.json) and [verification result](solutions/score.json) are also available as JSON.
 
-## Play
+The new search broke up a block of 25 states and shortened the square by about 315 meters from the [fixed-block baseline](solutions/core.json). Global optimality is open. [Search method and bound](docs/search.md)
 
-The editor opens on **Best found**. Select **U.S. map** to start from the geographic arrangement. Drag a piece, use the state menu for tiny islands, or use the arrow keys to nudge a selected state. Shift makes each nudge 10 km. Rotate with Q and E, the slider or an exact angle. Hold Alt while dragging to bypass automatic alignment with a matching border.
-
-The blue corners follow the tightest axis-aligned square. A dashed outline marks the previous square during a drag. Moving an interior state can leave the side unchanged when the outermost span stays the same. Zoom changes the view only.
-
-**Auto-settle** is on by default. Release a state to try a small adjustment that clears overlaps and brings the outer edges inward. The setting persists in this browser. Hold Alt as you release to bypass it once. Undo reverses the drag and its automatic adjustments together.
-
-**Settle now** tries a wider search, even if automatic adjustments are off. It can help after a rotation or a keyboard nudge. Both searches keep all angles fixed. A state can shift up to 90 km during one automatic pass or 155 km after a manual request. These are editor settings. They impose no restrictions on entries. If the search fails, the editor keeps your placement and highlights any remaining overlaps.
-
-Use the upload button to open a placement and **Export solution** to save a valid one. The editor keeps the most recent layout in local browser storage when available. You can also [download the standalone page](https://github.com/Theonefkguy/the-48-States-Packing-Challenge/releases/download/v1.1.0/48-states-packing-challenge.html) and play offline.
+</details>
 
 ## Rules and score
 

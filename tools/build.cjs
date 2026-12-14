@@ -76,7 +76,9 @@ const fields = {
     '',
   ),
   ENGINE: read('web/geometry.js'),
+  SHUFFLE: read('web/shuffle.js'),
   SETTLE: read('web/settle.js'),
+  SHAKE: read('web/shake.js'),
   APP: read('web/app.js'),
   LICENSES: notices.replaceAll('--', '—'),
 };

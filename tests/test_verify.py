@@ -24,6 +24,10 @@ class ChallengeTest(unittest.TestCase):
             (ROOT / "solutions/best.json").read_text(), object_pairs_hook=unique
         )
 
+        cls.core = json.loads(
+            (ROOT / "solutions/core.json").read_text(), object_pairs_hook=unique
+        )
+
     def test_coverage(self):
         gs = list(self.states.values())
         self.assertEqual(len(gs), 48)
@@ -57,8 +61,11 @@ class ChallengeTest(unittest.TestCase):
         ps = self.best["poses"]
         gs = [place(g, ps[k]) for k, g in self.states.items()]
         self.assertAlmostEqual(sh.union_all(gs).area, result["areaKm2"], places=5)
-        self.assertEqual(len({tuple(ps[k]) for k in CORE}), 1)
-        self.assertAlmostEqual(result["sideKm"], core_bound()[0], places=6)
+        fixed = judge(self.core)
+        self.assertEqual(len({tuple(self.core["poses"][k]) for k in CORE}), 1)
+        self.assertAlmostEqual(fixed["sideKm"], core_bound()[0], places=6)
+        self.assertGreater(len({tuple(ps[k]) for k in CORE}), 1)
+        self.assertLess(result["sideKm"], fixed["sideKm"])
 
     def test_bound_with_intersection_of_spans(self):
         # A long narrow rectangle prefers its diagonal orientation.
@@ -67,7 +74,7 @@ class ChallengeTest(unittest.TestCase):
         self.assertAlmostEqual(minimum_square(rectangle * [0.1, 1])[0], 1)
 
     def test_overlap_and_wrong_map(self):
-        doc = deepcopy(self.best)
+        doc = deepcopy(self.core)
         doc["poses"]["CO"][0] += 0.01
         with self.assertRaisesRegex(ValueError, "overlap"):
             judge(doc)

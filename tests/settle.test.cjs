@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const data = require('../data/states.json');
-const best = require('../solutions/best.json').poses;
+const core = require('../solutions/core.json').poses;
 const engine = require('../web/geometry.js')(data, require('polygon-clipping'));
 const settle = require('../web/settle.js');
 
@@ -32,19 +32,19 @@ function tryMove(layout, focus, dx, dy, manual = false) {
 }
 
 test('a small overlap can settle back onto exact shared edges', () => {
-  const { before, result } = tryMove(best, 'CO', 45, 0);
+  const { before, result } = tryMove(core, 'CO', 45, 0);
   assert.ok(before.errors.length);
-  assert.deepEqual(result, best);
+  assert.deepEqual(result, core);
 });
 test('a distant outer state moves inward without changing its islands or rotation', () => {
-  const { before, after } = tryMove(best, 'WA', 0, 210);
+  const { before, after } = tryMove(core, 'WA', 0, 210);
   assert.equal(before.errors.length, 0);
   assert.ok(after.side < before.side - 10);
   assert.ok(after.score > before.score);
   assert.equal(engine.parts.WA.polygons.length, data.states.WA.polygons.length);
 });
 test('a distant drop stays unresolved instead of jumping across the map', () => {
-  const { before, result } = tryMove(best, 'CO', 180, 135);
+  const { before, result } = tryMove(core, 'CO', 180, 135);
   assert.ok(before.errors.length);
   assert.equal(result, undefined);
 });
@@ -55,6 +55,6 @@ test('manual settling searches a larger neighborhood', () => {
   assert.ok(wide.after.side < local.after.side);
 });
 test('no drift when the current placement cannot be tightened', () => {
-  const { result } = tryMove(best, 'CO', 0, 0, true);
-  assert.deepEqual(result, best);
+  const { result } = tryMove(core, 'CO', 0, 0, true);
+  assert.deepEqual(result, core);
 });
