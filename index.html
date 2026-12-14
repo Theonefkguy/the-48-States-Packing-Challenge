@@ -156,9 +156,9 @@ main {
   width: 100%;
   position: relative;
   aspect-ratio: 1;
-  background: var(--card);
-  border: 2px solid var(--ink);
-  box-shadow: 0 3px 0 #1a2a351c;
+  background: #efefe9;
+  border-radius: 10px;
+  overflow: hidden;
 }
 canvas {
   width: 100%;
@@ -216,7 +216,7 @@ aside {
   width: 340px;
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 21px;
 }
 .score {
   padding: 24px 25px 22px;
@@ -682,6 +682,91 @@ dialog a {
     padding: 11px;
   }
 }
+
+.assist {
+  margin-top: 13px;
+}
+.assist button {
+  min-height: 34px;
+  font-size: 13px;
+}
+#auto {
+  gap: 8px;
+  padding-right: 6px;
+}
+.track {
+  display: inline-flex;
+  width: 33px;
+  height: 19px;
+  padding: 3px;
+  background: #8b9396;
+  border-radius: 20px;
+}
+.track::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+#auto[aria-checked='true'] .track {
+  background: var(--blue);
+}
+#auto[aria-checked='true'] .track::before {
+  transform: translateX(14px);
+}
+#settle {
+  border: 1px solid #c9cdc9;
+  padding: 0 12px;
+  background-color: var(--card);
+}
+#settle:hover {
+  background-color: #e9efff;
+}
+#settle svg {
+  width: 16px;
+  height: 16px;
+}
+#feedback {
+  color: var(--soft);
+  margin-top: 6px;
+  font-size: 12.5px;
+  min-height: 17px;
+}
+#feedback[data-tone='good'] {
+  color: #146342;
+}
+#feedback[data-tone='alert'] {
+  color: #aa301b;
+}
+@media (min-width: 951px) and (max-height: 820px) {
+  aside {
+    gap: 15px;
+  }
+  .assist {
+    margin-top: 9px;
+  }
+  .pair,
+  .selectbox {
+    margin-top: 8px;
+  }
+  .hint {
+    margin: 10px 0 0;
+  }
+  .actions {
+    padding-top: 12px;
+  }
+  .actions button {
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  .track::before {
+    transition: none;
+  }
+}
 </style>
 </head>
 <body>
@@ -938,6 +1023,28 @@ dialog a {
 </svg>
  U.S. map</button>
       </div>
+      <div class="row assist">
+        <button role="switch" aria-checked="true" id="auto" title="Adjust nearby states after a drag"><span class="track"></span> Auto-settle</button>
+        <button id="settle" title="Try a wider local search"><svg aria-hidden="true"
+  class="lucide lucide-shrink"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8" />
+  <path d="M9 19.8V15m0 0H4.2M9 15l-6 6" />
+  <path d="M15 4.2V9m0 0h4.8M15 9l6-6" />
+  <path d="M9 4.2V9m0 0H4.2M9 9 3 3" />
+</svg>
+ Settle now</button>
+      </div>
+      <p id="feedback" role="status">Release a piece to adjust nearby states.</p>
     </section>
     <section class="controls">
       <div class="row"><h2><label for="state">Selected state</label></h2><span id="stateArea"></span></div>
@@ -1075,7 +1182,9 @@ dialog a {
   <ul>
     <li>Drag a state or select it by name. Its islands move with it. Nudge with the arrow keys, or hold Shift for larger steps.</li>
     <li>Rotate with <kbd>Q</kbd> and <kbd>E</kbd>, the slider or an exact angle. The editor shows clockwise degrees. Nearby matching borders snap together. Hold Alt to skip snapping.</li>
-    <li>Use the + and − buttons to zoom. Drag empty space or hold Shift and drag to pan. The square automatically fits the outermost points after each move.</li>
+    <li>Use the + and − buttons to zoom. Drag empty space or hold Shift and drag to pan. The blue corners mark the tight square. Only a change in the larger of the two spans changes its side.</li>
+    <li><b>Auto-settle</b> tries small shifts after a drag. It keeps your angles, looks for a nearby fit and tries to shrink the square. Hold Alt on release to skip it. Undo reverses the whole move.</li>
+    <li><b>Settle now</b> tries a wider search, including after rotation or a keyboard move. A local search can get stuck. Try a different angle or move a blocking state.</li>
     <li>Gaps and touching edges are fine. Overlaps are marked in red and block scoring. No flipping, resizing, reshaping or splitting.</li>
   </ul>
   <h3>Scoring</h3>
@@ -1478,6 +1587,246 @@ if (typeof module !== 'undefined') module.exports = packingEngine;
 </script>
 <script>'use strict';
 
+// This function is shared by the offline page and the Node test suite.
+// Only translations are searched. The user's angles stay fixed.
+function settlePacking({ parts, errors, focus, previous, manual = false }) {
+  const keys = Object.keys(parts);
+  const poses = Object.fromEntries(keys.map((k) => [k, parts[k].pose]));
+  const initial = { ...poses };
+  const conflicts = new Set(errors.flatMap(([a, b]) => [a + b, b + a]));
+  const trees = {};
+  const limit = manual ? 155 : 90; // km from the released pose
+  const directions = Array.from({ length: manual ? 32 : 20 }, (_, i) => {
+    const angle = (2 * Math.PI * i) / (manual ? 32 : 20);
+    return [Math.cos(angle), Math.sin(angle)];
+  });
+  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const shift = (p, x, y) => [p[0] + x, p[1] + y, p[2]];
+  const same = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+
+  // Consecutive boundary segments tend to be close. Bounding boxes let us
+  // reject whole sections of a coastline without testing individual edges.
+  function tree(k) {
+    if (trees[k]) return trees[k];
+    const edges = [];
+    for (const poly of parts[k].polygons)
+      for (const ring of poly)
+        for (let j = 1; j < ring.length; j++) edges.push([ring[j - 1], ring[j]]);
+    function build(i, j) {
+      if (j === i + 1) {
+        const [[x, y], [u, v]] = edges[i];
+        return {
+          x,
+          y,
+          u,
+          v,
+          l: Math.min(x, u),
+          r: Math.max(x, u),
+          b: Math.min(y, v),
+          t: Math.max(y, v),
+        };
+      }
+      const m = (i + j) >> 1,
+        a = build(i, m),
+        b = build(m, j);
+      return {
+        left: a,
+        right: b,
+        l: Math.min(a.l, b.l),
+        r: Math.max(a.r, b.r),
+        b: Math.min(a.b, b.b),
+        t: Math.max(a.t, b.t),
+      };
+    }
+    return (trees[k] = build(0, edges.length));
+  }
+  function inside(node, x, y) {
+    if (node.r < x || node.t <= y || node.b > y) return false;
+    if (node.left) return inside(node.left, x, y) !== inside(node.right, x, y);
+    return node.x + ((node.u - node.x) * (y - node.y)) / (node.v - node.y) > x;
+  }
+  function meets(a, b, dx, dy) {
+    if (a.r + dx < b.l || a.l + dx > b.r || a.t + dy < b.b || a.b + dy > b.t) return false;
+    if (a.left && (!b.left || a.r - a.l + a.t - a.b > b.r - b.l + b.t - b.b))
+      return meets(a.left, b, dx, dy) || meets(a.right, b, dx, dy);
+    if (b.left) return meets(a, b.left, dx, dy) || meets(a, b.right, dx, dy);
+    const x = a.x + dx,
+      y = a.y + dy,
+      u = a.u + dx,
+      v = a.v + dy;
+    // Treat ambiguous touches conservatively during search. Exact matches
+    // along the original state borders are handled separately.
+    const cross = (x1, y1, x2, y2, px, py) => (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1);
+    return (
+      cross(x, y, u, v, b.x, b.y) * cross(x, y, u, v, b.u, b.v) <= 0 &&
+      cross(b.x, b.y, b.u, b.v, x, y) * cross(b.x, b.y, b.u, b.v, u, v) <= 0
+    );
+  }
+  function collides(i, p, j, q) {
+    if (same(p, q)) return false;
+    const a = parts[i],
+      b = parts[j];
+    const dx = p[0] - a.pose[0] - (q[0] - b.pose[0]);
+    const dy = p[1] - a.pose[1] - (q[1] - b.pose[1]);
+    if (dx === 0 && dy === 0) return conflicts.has(i + j);
+    if (a.r + dx <= b.l || a.l + dx >= b.r || a.t + dy <= b.b || a.b + dy >= b.t) return false;
+    const A = tree(i),
+      B = tree(j);
+    if (meets(A, B, dx, dy)) return true;
+    // With no crossing, test one point of every component, including islands.
+    for (const poly of a.polygons) {
+      const [x, y] = poly[0][0];
+      if (inside(B, x + dx, y + dy)) return true;
+    }
+    for (const poly of b.polygons) {
+      const [x, y] = poly[0][0];
+      if (inside(A, x - dx, y - dy)) return true;
+    }
+    return false;
+  }
+  function clear(k, p, skip) {
+    if (distance(p, initial[k]) > limit + 1e-7 || Math.abs(p[0]) > 1e6 || Math.abs(p[1]) > 1e6)
+      return false;
+    for (const j of keys) if (k !== j && j !== skip && collides(k, p, j, poses[j])) return false;
+    return true;
+  }
+  function bounds() {
+    let l = Infinity,
+      b = Infinity,
+      r = -Infinity,
+      t = -Infinity;
+    for (const k of keys) {
+      const g = parts[k],
+        x = poses[k][0] - g.pose[0],
+        y = poses[k][1] - g.pose[1];
+      l = Math.min(l, g.l + x);
+      r = Math.max(r, g.r + x);
+      b = Math.min(b, g.b + y);
+      t = Math.max(t, g.t + y);
+    }
+    return { l, b, r, t, side: Math.max(r - l, t - b), sum: r - l + t - b };
+  }
+  const start = bounds();
+  const unresolved = () => errors.filter(([a, b]) => collides(a, poses[a], b, poses[b]));
+
+  // Prefer a short correction near the drop. Moving a neighboring state is
+  // an option, but expanding the outer square or moving more pieces costs more.
+  function repair(pairs) {
+    let cost = Infinity,
+      choice;
+    function consider(moves) {
+      const saved = {};
+      let penalty = 0;
+      for (const [k, p] of moves) {
+        saved[k] = poses[k];
+        poses[k] = p;
+        penalty += distance(p, saved[k]) * (k === focus ? 1 : 1.15);
+      }
+      penalty += 1.8 * Math.max(0, bounds().side - start.side);
+      if (penalty < cost) {
+        cost = penalty;
+        choice = Object.fromEntries(moves);
+      }
+      Object.assign(poses, saved);
+    }
+    // If the layout has many unrelated conflicts, start with the affected
+    // neighbors of one pair. Each completed pass removes at least one pair.
+    const involved = new Set(pairs.flatMap(([a, b]) => [a, b]));
+    for (const k of involved) {
+      const base = poses[k];
+      const targets = Object.values(poses);
+      if (k === focus && previous) targets.push(previous);
+      for (const p of targets)
+        if (p[2] === base[2] && !same(p, base) && clear(k, p)) consider([[k, p]]);
+      for (const [x, y] of directions) {
+        let lo = 0;
+        for (const step of [1, 3, 7, 14, 24, 38, 55, 72, limit]) {
+          if (lo >= cost) break;
+          const at = (d) => shift(base, d * x, d * y);
+          if (!clear(k, at(step))) {
+            lo = step;
+            continue;
+          }
+          let hi = step;
+          for (let n = 0; n < 11; n++) {
+            const m = (lo + hi) / 2;
+            if (clear(k, at(m))) hi = m;
+            else lo = m;
+          }
+          const p = at(hi + 0.012);
+          consider([[k, clear(k, p) ? p : at(hi)]]);
+          break;
+        }
+      }
+    }
+    if (!choice) {
+      // A pair can separate even when neither piece has room on its own.
+      for (const [i, j] of pairs)
+        for (const [x, y] of directions) {
+          for (const d of [2, 5, 10, 20, 35, 55, limit]) {
+            if (d * 2 >= cost) break;
+            const a = shift(poses[i], x * d, y * d),
+              b = shift(poses[j], -x * d, -y * d);
+            if (!collides(i, a, j, b) && clear(i, a, j) && clear(j, b, i)) {
+              consider([
+                [i, a],
+                [j, b],
+              ]);
+              break;
+            }
+          }
+        }
+    }
+    if (!choice) return false;
+    Object.assign(poses, choice);
+    return true;
+  }
+  let pending = unresolved();
+  for (let pass = 0; pending.length && pass < 6; pass++) {
+    const neighborhood = pending.filter(([a, b]) => a === focus || b === focus);
+    if (!repair(neighborhood.length ? neighborhood.slice(0, 6) : pending.slice(0, 6))) return null;
+    pending = unresolved();
+  }
+  if (pending.length) return null;
+
+  // Sweep inwards from the active sides. A smaller secondary span helps
+  // unlock tied horizontal and vertical constraints on the following sweep.
+  const repaired = { ...poses };
+  const before = bounds();
+  let best = before;
+  for (const step of manual ? [70, 40, 22, 12, 6, 3, 1, 0.25] : [35, 20, 12, 6, 3, 1, 0.25]) {
+    for (const k of keys) {
+      const g = parts[k],
+        base = poses[k],
+        dx = base[0] - g.pose[0],
+        dy = base[1] - g.pose[1];
+      const sx = Number(g.l + dx <= best.l + 0.001) - Number(g.r + dx >= best.r - 0.001);
+      const sy = Number(g.b + dy <= best.b + 0.001) - Number(g.t + dy >= best.t - 0.001);
+      if (!sx && !sy) continue;
+      let chosen = base;
+      for (const [x, y] of directions) {
+        if (x * sx + y * sy < 0.3) continue;
+        const p = shift(base, x * step, y * step);
+        if (!clear(k, p)) continue;
+        poses[k] = p;
+        const s = bounds();
+        if (
+          s.side < best.side - 1e-7 ||
+          (Math.abs(s.side - best.side) < 1e-7 && s.sum < best.sum - 1e-7)
+        ) {
+          best = s;
+          chosen = p;
+        }
+      }
+      poses[k] = chosen;
+    }
+  }
+  return best.side < before.side - 0.001 ? poses : repaired;
+}
+if (typeof module !== 'undefined') module.exports = settlePacking;
+</script>
+<script>'use strict';
+
 const $ = (id) => document.getElementById(id);
 const data = JSON.parse($('map-data').textContent);
 const engine = packingEngine(data, polygonClipping);
@@ -1506,8 +1855,13 @@ for (const k of codes.slice().sort((a, b) => names[a].name.localeCompare(names[b
   $('state').add(new Option(names[k].name + ' (' + k + ')', k));
 }
 
-let poses = best;
+let poses = best,
+  autoSettle = true;
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const autoKey = storageKey + '.autoSettle';
+let motion = null;
 try {
+  autoSettle = localStorage.getItem(autoKey) !== 'off';
   const draft = localStorage.getItem(storageKey);
   if (draft) poses = validate(JSON.parse(draft));
 } catch {
@@ -1533,6 +1887,7 @@ let undo = [],
 const paths = {};
 const navIcon = $('status').innerHTML;
 const documentFor = (poses) => ({ map: data.id, poses });
+const usableWidth = () => width - 2 * Math.min(29, Math.max(21, width * 0.044));
 const world = (x, y) => [view.cx + (x - width / 2) / scale, view.cy - (y - width / 2) / scale];
 const screen = ([x, y]) => [width / 2 + (x - view.cx) * scale, width / 2 - (y - view.cy) * scale];
 const pointer = (e) => {
@@ -1550,6 +1905,7 @@ function scheduleDraw() {
     frame = requestAnimationFrame(() => {
       frame = null;
       draw();
+      if (motion) scheduleDraw();
     });
 }
 function resize() {
@@ -1572,16 +1928,129 @@ function pathOf(k) {
   }
   return paths[k].path;
 }
+// The frame follows actual outer points, independently of the camera.
+// Tween the display only. Intermediate positions are never scored or saved.
+function finishMotion() {
+  if (!motion) return;
+  view = motion.to;
+  motion = null;
+  scale = (usableWidth() * view.zoom) / view.side;
+  scheduleDraw();
+}
+function scene() {
+  if (!motion) return { box: stats };
+  const time = performance.now() - motion.start;
+  if (time >= motion.duration || motionPreference.matches) {
+    finishMotion();
+    return { box: stats };
+  }
+  const t = Math.max(0, Math.min(1, (time - 65) / (motion.duration - 65)));
+  // A small damped overshoot, with bounded travel on very long drags.
+  const spring = 1 - Math.exp(-6 * t) * (Math.cos(8 * t) + 0.75 * Math.sin(8 * t));
+  const { from, to, offsets } = motion;
+  const blend = (a, b) =>
+    a + (b - a) * Math.min(spring, 1 + (0.02 * to.side) / Math.max(1, from.side));
+  view = {
+    cx: blend(from.cx, to.cx),
+    cy: blend(from.cy, to.cy),
+    side: blend(from.side, to.side),
+    zoom: blend(from.zoom, to.zoom),
+  };
+  const u = Math.min(1, time / 340);
+  const remain = (1 - u) ** 3 * (1 + 3 * u);
+  let l = Infinity,
+    r = -Infinity,
+    b = Infinity,
+    top = -Infinity;
+  const delta = {};
+  for (const k of codes) {
+    const g = parts[k],
+      offset = offsets[k];
+    const x = offset ? offset[0] * remain : 0,
+      y = offset ? offset[1] * remain : 0;
+    if (offset) delta[k] = [x, y];
+    l = Math.min(l, g.l + x);
+    r = Math.max(r, g.r + x);
+    b = Math.min(b, g.b + y);
+    top = Math.max(top, g.t + y);
+  }
+  return {
+    box: { cx: (l + r) / 2, cy: (b + top) / 2, side: Math.max(r - l, top - b) },
+    delta,
+    ghost: motion.before,
+    fade: 1 - t,
+  };
+}
+function boxRect(box) {
+  const size = box.side * scale;
+  const [x, y] = screen([box.cx, box.cy]);
+  return [x - size / 2, y - size / 2, size, size];
+}
+function drawFrame(box, ghost, fade) {
+  const [x, y, d] = boxRect(box);
+  ctx.save();
+  if (ghost) {
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = 'rgba(52,95,213,' + fade * 0.6 + ')';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(...boxRect(ghost));
+    ctx.setLineDash([]);
+  }
+  const ink = '#192e3d',
+    blue = '#345fd5';
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.7;
+  ctx.strokeRect(x, y, d, d);
+  ctx.strokeStyle = blue;
+  ctx.lineWidth = 2.7;
+  const arm = Math.min(14, d / 8);
+  for (const sx of [1, -1])
+    for (const sy of [1, -1]) {
+      const a = sx === 1 ? x : x + d,
+        b = sy === 1 ? y : y + d;
+      ctx.beginPath();
+      ctx.moveTo(a + sx * arm, b);
+      ctx.lineTo(a, b);
+      ctx.lineTo(a, b + sy * arm);
+      ctx.stroke();
+    }
+  if (y >= 16 && y < width && d >= 140) {
+    const mid = x + d / 2,
+      yText = y * 0.5;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 ' + (width < 420 ? 10 : 11) + 'px "Plex Mono",monospace';
+    ctx.fillStyle = ink;
+    const text = fmt(box.side) + ' km';
+    ctx.fillText(text, mid, yText);
+    const labelWidth = ctx.measureText(text).width + 20;
+    ctx.strokeStyle = '#879399';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const sign of [-1, 1]) {
+      const end = mid + (sign * d) / 2;
+      ctx.moveTo(mid + (sign * labelWidth) / 2, yText);
+      ctx.lineTo(end, yText);
+      ctx.moveTo(end, yText - 3);
+      ctx.lineTo(end, yText + 3);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function draw() {
-  scale = (width * view.zoom) / view.side;
+  if (!width) return;
+  const { box, delta, ghost, fade } = scene();
+  scale = (usableWidth() * view.zoom) / view.side;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, width);
   ctx.fillStyle = '#fffdf7';
-  ctx.fillRect(0, 0, width, width);
+  ctx.fillRect(...boxRect(box));
   const gap = width / 32;
   ctx.fillStyle = '#c6c8bf';
   for (let i = 1; i < 32; i++)
     for (let j = 1; j < 32; j++) {
+      if (j * gap < 20) continue;
       ctx.beginPath();
       ctx.arc(gap * i, gap * j, 0.8, 0, 2 * Math.PI);
       ctx.fill();
@@ -1595,14 +2064,11 @@ function draw() {
   ctx.scale(scale, -scale);
   ctx.translate(-view.cx, -view.cy);
   ctx.lineJoin = 'round';
-  if (view.zoom < 1 || stats.side !== view.side || view.cx !== stats.cx || view.cy !== stats.cy) {
-    ctx.strokeStyle = '#69757c';
-    ctx.lineWidth = 1.5 / scale;
-    ctx.setLineDash([5 / scale, 4 / scale]);
-    ctx.strokeRect(stats.cx - stats.side / 2, stats.cy - stats.side / 2, stats.side, stats.side);
-    ctx.setLineDash([]);
-  }
   for (const k of order) {
+    if (delta?.[k]) {
+      ctx.save();
+      ctx.translate(...delta[k]);
+    }
     const path = pathOf(k);
     ctx.fillStyle = colors[k];
     ctx.fill(path, 'evenodd');
@@ -1613,6 +2079,12 @@ function draw() {
     ctx.strokeStyle = '#26333b';
     ctx.lineWidth = (k === selection || k === hover ? 2.35 : Math.max(0.62, width / 810)) / scale;
     ctx.stroke(path);
+    if (delta?.[k]) {
+      ctx.strokeStyle = 'rgba(52,95,213,' + fade + ')';
+      ctx.lineWidth = 2.4 / scale;
+      ctx.stroke(path);
+      ctx.restore();
+    }
   }
   for (const k of bad) {
     ctx.fillStyle = '#fe363661';
@@ -1633,7 +2105,9 @@ function draw() {
         Math.max(7, width / 52) * Math.sqrt(view.zoom) * (tiny ? 0.76 : 1),
       );
       if (size < 6 || (tiny && size < 7.8 && k !== selection)) continue;
-      const [x, y] = screen(parts[k].label);
+      const [dx, dy] = delta?.[k] || [0, 0];
+      const [a, b] = parts[k].label;
+      const [x, y] = screen([a + dx, b + dy]);
       ctx.font = '750 ' + size + 'px "DM Sans",sans-serif';
       if (tiny || k === 'FL') {
         ctx.lineWidth = 2;
@@ -1643,6 +2117,7 @@ function draw() {
       ctx.fillText(k, x, y);
     }
   }
+  drawFrame(box, drag?.k && drag.moving ? drag.before : ghost, fade ?? 1);
   $('zoom').textContent = Math.round(view.zoom * 100) + '%';
   $('minus').disabled = view.zoom <= 0.5;
   $('plus').disabled = view.zoom >= 10;
@@ -1719,23 +2194,105 @@ function record(action = '') {
   lastEdit = now;
   lastAction = action;
 }
+function feedback(text, tone = '') {
+  $('feedback').textContent = text;
+  $('feedback').dataset.tone = tone;
+}
+function showAuto() {
+  $('auto').setAttribute('aria-checked', String(autoSettle));
+  feedback(
+    autoSettle
+      ? 'Release a piece to adjust nearby states.'
+      : 'Manual placement. The square still follows.',
+  );
+}
 function fit() {
+  motion = null;
   view = { ...stats, zoom: 1 };
+  scale = (usableWidth() * view.zoom) / view.side;
   scheduleDraw();
 }
-function commit(reset = false) {
-  if (reset || view.zoom === 1) fit();
-  else {
-    // Keep the magnified work area fixed after a small move.
-    view.zoom = Math.min(10, Math.max(0.5, (view.zoom * stats.side) / view.side));
-    view.side = stats.side;
-    scheduleDraw();
-  }
+function save() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(documentFor(poses)));
   } catch {}
 }
+function commit(reset = false) {
+  finishMotion();
+  if (reset || view.zoom === 1) fit();
+  else {
+    view.zoom = Math.min(10, Math.max(0.5, (view.zoom * stats.side) / view.side));
+    view.side = stats.side;
+    scheduleDraw();
+  }
+  save();
+}
+function settle({ manual = false, previous = null, before = stats, skip = false } = {}) {
+  finishMotion();
+  const released = poses,
+    drop = stats;
+  let result = null;
+  if (!skip) {
+    result = settlePacking({ parts, errors: stats.errors, focus: selection, previous, manual });
+  }
+  const offsets = {};
+  if (result && codes.some((k) => !same(result[k], poses[k]))) {
+    // The quick boundary search proposes translations. The full clipping
+    // engine must accept them before they enter history or affect a score.
+    const candidate = evaluate(result);
+    if (candidate.errors.length || (!drop.errors.length && candidate.side > drop.side + 1e-7)) {
+      evaluate(released);
+    } else {
+      if (manual) record();
+      for (const k of codes) {
+        if (!same(released[k], result[k]))
+          offsets[k] = [released[k][0] - result[k][0], released[k][1] - result[k][1]];
+      }
+      poses = result;
+      update();
+    }
+  }
+  const count = Object.keys(offsets).length;
+  const gain = drop.side - stats.side;
+  const change = stats.side - before.side;
+  if (bad.size)
+    feedback(
+      skip ? 'Overlap. Try Settle now.' : 'No nearby fit. Move a state farther away.',
+      'alert',
+    );
+  else if (count) {
+    const label = count === 1 ? '1 state adjusted' : count + ' states adjusted';
+    if (gain > 0.005) feedback(label + ' · ' + fmt(gain) + ' km tighter', 'good');
+    else if (drop.errors.length) feedback('Overlap cleared · ' + label, 'good');
+    else feedback(label, 'good');
+  } else if (manual) feedback('No smaller square found nearby.');
+  else if (Math.abs(change) < 0.005) feedback('The widest span is unchanged.');
+  else
+    feedback(
+      'Square side ' + (change < 0 ? '−' : '+') + fmt(Math.abs(change)) + ' km',
+      change < 0 ? 'good' : '',
+    );
+  save();
+  const to = { cx: stats.cx, cy: stats.cy, side: stats.side, zoom: 1 };
+  if (view.zoom !== 1) {
+    to.cx = view.cx;
+    to.cy = view.cy;
+    to.zoom = Math.min(10, Math.max(0.5, (view.zoom * stats.side) / view.side));
+  }
+  if (
+    motionPreference.matches ||
+    (!count && view.cx === to.cx && view.cy === to.cy && view.side === to.side)
+  ) {
+    view = to;
+  } else {
+    motion = { start: performance.now(), duration: 510, from: view, to, before, offsets };
+  }
+  scheduleDraw();
+}
 function loadLayout(next) {
+  if (drag) return;
+  finishMotion();
+  showAuto();
   record();
   select('');
   poses = next;
@@ -1744,6 +2301,8 @@ function loadLayout(next) {
 }
 function historyMove(from, to) {
   if (!from.length || drag) return;
+  finishMotion();
+  showAuto();
   to.push(poses);
   poses = from.pop();
   lastAction = '';
@@ -1758,6 +2317,8 @@ function rotate(deg, action = '') {
   if (!selection || drag || !Number.isFinite(deg)) return;
   const p = parts[selection].label,
     q = transform([0, 0, deg])(names[selection].label);
+  finishMotion();
+  showAuto();
   record(action);
   move([p[0] - q[0], p[1] - q[1], signed(deg)]);
   commit();
@@ -1766,9 +2327,11 @@ function turn(deg) {
   if (selection) rotate(poses[selection][2] + deg, 'turn' + selection);
 }
 function zoom(factor, x = width / 2, y = width / 2) {
+  if (drag) return;
+  finishMotion();
   const [u, v] = world(x, y);
   view.zoom = Math.min(10, Math.max(0.5, view.zoom * factor));
-  scale = (width * view.zoom) / view.side;
+  scale = (usableWidth() * view.zoom) / view.side;
   view.cx = u - (x - width / 2) / scale;
   view.cy = v + (y - width / 2) / scale;
   draw();
@@ -1782,19 +2345,31 @@ function clearHover() {
 canvas.addEventListener('pointerdown', (e) => {
   if (drag || e.button !== 0) return;
   e.preventDefault();
+  finishMotion();
   canvas.focus({ preventScroll: true });
   const [x, y] = pointer(e);
   const k = e.shiftKey ? '' : hit(x, y);
   if (!e.shiftKey) select(k);
   clearHover();
-  drag = { x, y, k, id: e.pointerId, pose: poses[k], cx: view.cx, cy: view.cy };
+  drag = {
+    x,
+    y,
+    k,
+    id: e.pointerId,
+    pose: poses[k],
+    cx: view.cx,
+    cy: view.cy,
+    camera: { ...view },
+    scale,
+    before: stats,
+  };
   canvas.setPointerCapture(e.pointerId);
   canvas.style.cursor = 'grabbing';
 });
 canvas.addEventListener('pointermove', (e) => {
   const [x, y] = pointer(e);
   if (!drag) {
-    if (e.pointerType === 'touch') return;
+    if (motion || e.pointerType === 'touch') return;
     const k = hit(x, y);
     if (hover !== k) {
       hover = k;
@@ -1810,10 +2385,17 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
   if (e.pointerId !== drag.id) return;
-  const dx = (x - drag.x) / scale,
-    dy = (drag.y - y) / scale;
+  const dx = (x - drag.x) / drag.scale,
+    dy = (drag.y - y) / drag.scale;
   if (!drag.moving && Math.hypot(dx, dy) * scale < 2) return;
-  if (!drag.moving && drag.k) record();
+  if (!drag.moving && drag.k) {
+    record();
+    feedback(
+      autoSettle && !e.altKey
+        ? 'Release to settle · Hold Alt to skip'
+        : 'Release to place without adjustments.',
+    );
+  }
   drag.moving = true;
   if (!drag.k) {
     view.cx = drag.cx - dx;
@@ -1834,11 +2416,36 @@ canvas.addEventListener('pointermove', (e) => {
     if (close) pose = poses[close];
   }
   move(pose);
+  // Pointer deltas stay in the original scale even if an outward drag
+  // needs a wider view. This prevents feedback between zoom and movement.
+  const camera = drag.camera;
+  if (camera.zoom === 1) {
+    const half = stats.side / 2;
+    // Leave the zoom unchanged while the border can grow into the margin.
+    // Once that space is used, reveal just enough to keep all corners visible.
+    const room = (width - 26) / usableWidth();
+    const side = Math.max(camera.side, stats.side / room);
+    const slack = (side * room) / 2 - half;
+    const center = (c, target) => Math.max(target - slack, Math.min(c, target + slack));
+    view = {
+      cx: center(camera.cx, stats.cx),
+      cy: center(camera.cy, stats.cy + (7 * side) / usableWidth()),
+      side,
+      zoom: 1,
+    };
+  }
 });
 function release(e) {
   if (!drag || e.pointerId !== drag.id) return;
-  if (drag.k && drag.moving) commit();
+  const finished = drag;
   drag = null;
+  if (finished.k && finished.moving) {
+    settle({
+      previous: finished.pose,
+      before: finished.before,
+      skip: !autoSettle || e.altKey || e.type === 'pointercancel',
+    });
+  }
   clearHover();
 }
 canvas.addEventListener('lostpointercapture', release);
@@ -1868,6 +2475,16 @@ $('degrees').onchange = (e) => {
   if (e.target.value !== '') rotate(-Number(e.target.value));
   e.target.blur();
   controls();
+};
+$('auto').onclick = () => {
+  autoSettle = !autoSettle;
+  showAuto();
+  try {
+    localStorage.setItem(autoKey, autoSettle ? 'on' : 'off');
+  } catch {}
+};
+$('settle').onclick = () => {
+  if (!drag) settle({ manual: true });
 };
 $('labels').onclick = (e) => {
   labels = !labels;
@@ -1911,6 +2528,8 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     const [x, y, a] = poses[selection],
       step = e.shiftKey ? 10 : 1;
+    finishMotion();
+    showAuto();
     record('nudge' + selection);
     move([x + step * dir[0], y + step * dir[1], a]);
     commit();
@@ -1948,6 +2567,7 @@ $('file').onchange = async (e) => {
     toast(err instanceof SyntaxError ? 'Invalid JSON file.' : err.message);
   }
 };
+showAuto();
 update();
 new ResizeObserver(resize).observe(canvas);
 document.fonts.ready.then(scheduleDraw);

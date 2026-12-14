@@ -28,8 +28,13 @@ for (const k of codes.slice().sort((a, b) => names[a].name.localeCompare(names[b
   $('state').add(new Option(names[k].name + ' (' + k + ')', k));
 }
 
-let poses = best;
+let poses = best,
+  autoSettle = true;
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const autoKey = storageKey + '.autoSettle';
+let motion = null;
 try {
+  autoSettle = localStorage.getItem(autoKey) !== 'off';
   const draft = localStorage.getItem(storageKey);
   if (draft) poses = validate(JSON.parse(draft));
 } catch {
@@ -55,6 +60,7 @@ let undo = [],
 const paths = {};
 const navIcon = $('status').innerHTML;
 const documentFor = (poses) => ({ map: data.id, poses });
+const usableWidth = () => width - 2 * Math.min(29, Math.max(21, width * 0.044));
 const world = (x, y) => [view.cx + (x - width / 2) / scale, view.cy - (y - width / 2) / scale];
 const screen = ([x, y]) => [width / 2 + (x - view.cx) * scale, width / 2 - (y - view.cy) * scale];
 const pointer = (e) => {
@@ -72,6 +78,7 @@ function scheduleDraw() {
     frame = requestAnimationFrame(() => {
       frame = null;
       draw();
+      if (motion) scheduleDraw();
     });
 }
 function resize() {
@@ -94,16 +101,129 @@ function pathOf(k) {
   }
   return paths[k].path;
 }
+// The frame follows actual outer points, independently of the camera.
+// Tween the display only. Intermediate positions are never scored or saved.
+function finishMotion() {
+  if (!motion) return;
+  view = motion.to;
+  motion = null;
+  scale = (usableWidth() * view.zoom) / view.side;
+  scheduleDraw();
+}
+function scene() {
+  if (!motion) return { box: stats };
+  const time = performance.now() - motion.start;
+  if (time >= motion.duration || motionPreference.matches) {
+    finishMotion();
+    return { box: stats };
+  }
+  const t = Math.max(0, Math.min(1, (time - 65) / (motion.duration - 65)));
+  // A small damped overshoot, with bounded travel on very long drags.
+  const spring = 1 - Math.exp(-6 * t) * (Math.cos(8 * t) + 0.75 * Math.sin(8 * t));
+  const { from, to, offsets } = motion;
+  const blend = (a, b) =>
+    a + (b - a) * Math.min(spring, 1 + (0.02 * to.side) / Math.max(1, from.side));
+  view = {
+    cx: blend(from.cx, to.cx),
+    cy: blend(from.cy, to.cy),
+    side: blend(from.side, to.side),
+    zoom: blend(from.zoom, to.zoom),
+  };
+  const u = Math.min(1, time / 340);
+  const remain = (1 - u) ** 3 * (1 + 3 * u);
+  let l = Infinity,
+    r = -Infinity,
+    b = Infinity,
+    top = -Infinity;
+  const delta = {};
+  for (const k of codes) {
+    const g = parts[k],
+      offset = offsets[k];
+    const x = offset ? offset[0] * remain : 0,
+      y = offset ? offset[1] * remain : 0;
+    if (offset) delta[k] = [x, y];
+    l = Math.min(l, g.l + x);
+    r = Math.max(r, g.r + x);
+    b = Math.min(b, g.b + y);
+    top = Math.max(top, g.t + y);
+  }
+  return {
+    box: { cx: (l + r) / 2, cy: (b + top) / 2, side: Math.max(r - l, top - b) },
+    delta,
+    ghost: motion.before,
+    fade: 1 - t,
+  };
+}
+function boxRect(box) {
+  const size = box.side * scale;
+  const [x, y] = screen([box.cx, box.cy]);
+  return [x - size / 2, y - size / 2, size, size];
+}
+function drawFrame(box, ghost, fade) {
+  const [x, y, d] = boxRect(box);
+  ctx.save();
+  if (ghost) {
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = 'rgba(52,95,213,' + fade * 0.6 + ')';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(...boxRect(ghost));
+    ctx.setLineDash([]);
+  }
+  const ink = '#192e3d',
+    blue = '#345fd5';
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.7;
+  ctx.strokeRect(x, y, d, d);
+  ctx.strokeStyle = blue;
+  ctx.lineWidth = 2.7;
+  const arm = Math.min(14, d / 8);
+  for (const sx of [1, -1])
+    for (const sy of [1, -1]) {
+      const a = sx === 1 ? x : x + d,
+        b = sy === 1 ? y : y + d;
+      ctx.beginPath();
+      ctx.moveTo(a + sx * arm, b);
+      ctx.lineTo(a, b);
+      ctx.lineTo(a, b + sy * arm);
+      ctx.stroke();
+    }
+  if (y >= 16 && y < width && d >= 140) {
+    const mid = x + d / 2,
+      yText = y * 0.5;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 ' + (width < 420 ? 10 : 11) + 'px "Plex Mono",monospace';
+    ctx.fillStyle = ink;
+    const text = fmt(box.side) + ' km';
+    ctx.fillText(text, mid, yText);
+    const labelWidth = ctx.measureText(text).width + 20;
+    ctx.strokeStyle = '#879399';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const sign of [-1, 1]) {
+      const end = mid + (sign * d) / 2;
+      ctx.moveTo(mid + (sign * labelWidth) / 2, yText);
+      ctx.lineTo(end, yText);
+      ctx.moveTo(end, yText - 3);
+      ctx.lineTo(end, yText + 3);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function draw() {
-  scale = (width * view.zoom) / view.side;
+  if (!width) return;
+  const { box, delta, ghost, fade } = scene();
+  scale = (usableWidth() * view.zoom) / view.side;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, width);
   ctx.fillStyle = '#fffdf7';
-  ctx.fillRect(0, 0, width, width);
+  ctx.fillRect(...boxRect(box));
   const gap = width / 32;
   ctx.fillStyle = '#c6c8bf';
   for (let i = 1; i < 32; i++)
     for (let j = 1; j < 32; j++) {
+      if (j * gap < 20) continue;
       ctx.beginPath();
       ctx.arc(gap * i, gap * j, 0.8, 0, 2 * Math.PI);
       ctx.fill();
@@ -117,14 +237,11 @@ function draw() {
   ctx.scale(scale, -scale);
   ctx.translate(-view.cx, -view.cy);
   ctx.lineJoin = 'round';
-  if (view.zoom < 1 || stats.side !== view.side || view.cx !== stats.cx || view.cy !== stats.cy) {
-    ctx.strokeStyle = '#69757c';
-    ctx.lineWidth = 1.5 / scale;
-    ctx.setLineDash([5 / scale, 4 / scale]);
-    ctx.strokeRect(stats.cx - stats.side / 2, stats.cy - stats.side / 2, stats.side, stats.side);
-    ctx.setLineDash([]);
-  }
   for (const k of order) {
+    if (delta?.[k]) {
+      ctx.save();
+      ctx.translate(...delta[k]);
+    }
     const path = pathOf(k);
     ctx.fillStyle = colors[k];
     ctx.fill(path, 'evenodd');
@@ -135,6 +252,12 @@ function draw() {
     ctx.strokeStyle = '#26333b';
     ctx.lineWidth = (k === selection || k === hover ? 2.35 : Math.max(0.62, width / 810)) / scale;
     ctx.stroke(path);
+    if (delta?.[k]) {
+      ctx.strokeStyle = 'rgba(52,95,213,' + fade + ')';
+      ctx.lineWidth = 2.4 / scale;
+      ctx.stroke(path);
+      ctx.restore();
+    }
   }
   for (const k of bad) {
     ctx.fillStyle = '#fe363661';
@@ -155,7 +278,9 @@ function draw() {
         Math.max(7, width / 52) * Math.sqrt(view.zoom) * (tiny ? 0.76 : 1),
       );
       if (size < 6 || (tiny && size < 7.8 && k !== selection)) continue;
-      const [x, y] = screen(parts[k].label);
+      const [dx, dy] = delta?.[k] || [0, 0];
+      const [a, b] = parts[k].label;
+      const [x, y] = screen([a + dx, b + dy]);
       ctx.font = '750 ' + size + 'px "DM Sans",sans-serif';
       if (tiny || k === 'FL') {
         ctx.lineWidth = 2;
@@ -165,6 +290,7 @@ function draw() {
       ctx.fillText(k, x, y);
     }
   }
+  drawFrame(box, drag?.k && drag.moving ? drag.before : ghost, fade ?? 1);
   $('zoom').textContent = Math.round(view.zoom * 100) + '%';
   $('minus').disabled = view.zoom <= 0.5;
   $('plus').disabled = view.zoom >= 10;
@@ -241,23 +367,105 @@ function record(action = '') {
   lastEdit = now;
   lastAction = action;
 }
+function feedback(text, tone = '') {
+  $('feedback').textContent = text;
+  $('feedback').dataset.tone = tone;
+}
+function showAuto() {
+  $('auto').setAttribute('aria-checked', String(autoSettle));
+  feedback(
+    autoSettle
+      ? 'Release a piece to adjust nearby states.'
+      : 'Manual placement. The square still follows.',
+  );
+}
 function fit() {
+  motion = null;
   view = { ...stats, zoom: 1 };
+  scale = (usableWidth() * view.zoom) / view.side;
   scheduleDraw();
 }
-function commit(reset = false) {
-  if (reset || view.zoom === 1) fit();
-  else {
-    // Keep the magnified work area fixed after a small move.
-    view.zoom = Math.min(10, Math.max(0.5, (view.zoom * stats.side) / view.side));
-    view.side = stats.side;
-    scheduleDraw();
-  }
+function save() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(documentFor(poses)));
   } catch {}
 }
+function commit(reset = false) {
+  finishMotion();
+  if (reset || view.zoom === 1) fit();
+  else {
+    view.zoom = Math.min(10, Math.max(0.5, (view.zoom * stats.side) / view.side));
+    view.side = stats.side;
+    scheduleDraw();
+  }
+  save();
+}
+function settle({ manual = false, previous = null, before = stats, skip = false } = {}) {
+  finishMotion();
+  const released = poses,
+    drop = stats;
+  let result = null;
+  if (!skip) {
+    result = settlePacking({ parts, errors: stats.errors, focus: selection, previous, manual });
+  }
+  const offsets = {};
+  if (result && codes.some((k) => !same(result[k], poses[k]))) {
+    // The quick boundary search proposes translations. The full clipping
+    // engine must accept them before they enter history or affect a score.
+    const candidate = evaluate(result);
+    if (candidate.errors.length || (!drop.errors.length && candidate.side > drop.side + 1e-7)) {
+      evaluate(released);
+    } else {
+      if (manual) record();
+      for (const k of codes) {
+        if (!same(released[k], result[k]))
+          offsets[k] = [released[k][0] - result[k][0], released[k][1] - result[k][1]];
+      }
+      poses = result;
+      update();
+    }
+  }
+  const count = Object.keys(offsets).length;
+  const gain = drop.side - stats.side;
+  const change = stats.side - before.side;
+  if (bad.size)
+    feedback(
+      skip ? 'Overlap. Try Settle now.' : 'No nearby fit. Move a state farther away.',
+      'alert',
+    );
+  else if (count) {
+    const label = count === 1 ? '1 state adjusted' : count + ' states adjusted';
+    if (gain > 0.005) feedback(label + ' · ' + fmt(gain) + ' km tighter', 'good');
+    else if (drop.errors.length) feedback('Overlap cleared · ' + label, 'good');
+    else feedback(label, 'good');
+  } else if (manual) feedback('No smaller square found nearby.');
+  else if (Math.abs(change) < 0.005) feedback('The widest span is unchanged.');
+  else
+    feedback(
+      'Square side ' + (change < 0 ? '−' : '+') + fmt(Math.abs(change)) + ' km',
+      change < 0 ? 'good' : '',
+    );
+  save();
+  const to = { cx: stats.cx, cy: stats.cy, side: stats.side, zoom: 1 };
+  if (view.zoom !== 1) {
+    to.cx = view.cx;
+    to.cy = view.cy;
+    to.zoom = Math.min(10, Math.max(0.5, (view.zoom * stats.side) / view.side));
+  }
+  if (
+    motionPreference.matches ||
+    (!count && view.cx === to.cx && view.cy === to.cy && view.side === to.side)
+  ) {
+    view = to;
+  } else {
+    motion = { start: performance.now(), duration: 510, from: view, to, before, offsets };
+  }
+  scheduleDraw();
+}
 function loadLayout(next) {
+  if (drag) return;
+  finishMotion();
+  showAuto();
   record();
   select('');
   poses = next;
@@ -266,6 +474,8 @@ function loadLayout(next) {
 }
 function historyMove(from, to) {
   if (!from.length || drag) return;
+  finishMotion();
+  showAuto();
   to.push(poses);
   poses = from.pop();
   lastAction = '';
@@ -280,6 +490,8 @@ function rotate(deg, action = '') {
   if (!selection || drag || !Number.isFinite(deg)) return;
   const p = parts[selection].label,
     q = transform([0, 0, deg])(names[selection].label);
+  finishMotion();
+  showAuto();
   record(action);
   move([p[0] - q[0], p[1] - q[1], signed(deg)]);
   commit();
@@ -288,9 +500,11 @@ function turn(deg) {
   if (selection) rotate(poses[selection][2] + deg, 'turn' + selection);
 }
 function zoom(factor, x = width / 2, y = width / 2) {
+  if (drag) return;
+  finishMotion();
   const [u, v] = world(x, y);
   view.zoom = Math.min(10, Math.max(0.5, view.zoom * factor));
-  scale = (width * view.zoom) / view.side;
+  scale = (usableWidth() * view.zoom) / view.side;
   view.cx = u - (x - width / 2) / scale;
   view.cy = v + (y - width / 2) / scale;
   draw();
@@ -304,19 +518,31 @@ function clearHover() {
 canvas.addEventListener('pointerdown', (e) => {
   if (drag || e.button !== 0) return;
   e.preventDefault();
+  finishMotion();
   canvas.focus({ preventScroll: true });
   const [x, y] = pointer(e);
   const k = e.shiftKey ? '' : hit(x, y);
   if (!e.shiftKey) select(k);
   clearHover();
-  drag = { x, y, k, id: e.pointerId, pose: poses[k], cx: view.cx, cy: view.cy };
+  drag = {
+    x,
+    y,
+    k,
+    id: e.pointerId,
+    pose: poses[k],
+    cx: view.cx,
+    cy: view.cy,
+    camera: { ...view },
+    scale,
+    before: stats,
+  };
   canvas.setPointerCapture(e.pointerId);
   canvas.style.cursor = 'grabbing';
 });
 canvas.addEventListener('pointermove', (e) => {
   const [x, y] = pointer(e);
   if (!drag) {
-    if (e.pointerType === 'touch') return;
+    if (motion || e.pointerType === 'touch') return;
     const k = hit(x, y);
     if (hover !== k) {
       hover = k;
@@ -332,10 +558,17 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
   if (e.pointerId !== drag.id) return;
-  const dx = (x - drag.x) / scale,
-    dy = (drag.y - y) / scale;
+  const dx = (x - drag.x) / drag.scale,
+    dy = (drag.y - y) / drag.scale;
   if (!drag.moving && Math.hypot(dx, dy) * scale < 2) return;
-  if (!drag.moving && drag.k) record();
+  if (!drag.moving && drag.k) {
+    record();
+    feedback(
+      autoSettle && !e.altKey
+        ? 'Release to settle · Hold Alt to skip'
+        : 'Release to place without adjustments.',
+    );
+  }
   drag.moving = true;
   if (!drag.k) {
     view.cx = drag.cx - dx;
@@ -356,11 +589,36 @@ canvas.addEventListener('pointermove', (e) => {
     if (close) pose = poses[close];
   }
   move(pose);
+  // Pointer deltas stay in the original scale even if an outward drag
+  // needs a wider view. This prevents feedback between zoom and movement.
+  const camera = drag.camera;
+  if (camera.zoom === 1) {
+    const half = stats.side / 2;
+    // Leave the zoom unchanged while the border can grow into the margin.
+    // Once that space is used, reveal just enough to keep all corners visible.
+    const room = (width - 26) / usableWidth();
+    const side = Math.max(camera.side, stats.side / room);
+    const slack = (side * room) / 2 - half;
+    const center = (c, target) => Math.max(target - slack, Math.min(c, target + slack));
+    view = {
+      cx: center(camera.cx, stats.cx),
+      cy: center(camera.cy, stats.cy + (7 * side) / usableWidth()),
+      side,
+      zoom: 1,
+    };
+  }
 });
 function release(e) {
   if (!drag || e.pointerId !== drag.id) return;
-  if (drag.k && drag.moving) commit();
+  const finished = drag;
   drag = null;
+  if (finished.k && finished.moving) {
+    settle({
+      previous: finished.pose,
+      before: finished.before,
+      skip: !autoSettle || e.altKey || e.type === 'pointercancel',
+    });
+  }
   clearHover();
 }
 canvas.addEventListener('lostpointercapture', release);
@@ -390,6 +648,16 @@ $('degrees').onchange = (e) => {
   if (e.target.value !== '') rotate(-Number(e.target.value));
   e.target.blur();
   controls();
+};
+$('auto').onclick = () => {
+  autoSettle = !autoSettle;
+  showAuto();
+  try {
+    localStorage.setItem(autoKey, autoSettle ? 'on' : 'off');
+  } catch {}
+};
+$('settle').onclick = () => {
+  if (!drag) settle({ manual: true });
 };
 $('labels').onclick = (e) => {
   labels = !labels;
@@ -433,6 +701,8 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     const [x, y, a] = poses[selection],
       step = e.shiftKey ? 10 : 1;
+    finishMotion();
+    showAuto();
     record('nudge' + selection);
     move([x + step * dir[0], y + step * dir[1], a]);
     commit();
@@ -470,6 +740,7 @@ $('file').onchange = async (e) => {
     toast(err instanceof SyntaxError ? 'Invalid JSON file.' : err.message);
   }
 };
+showAuto();
 update();
 new ResizeObserver(resize).observe(canvas);
 document.fonts.ready.then(scheduleDraw);

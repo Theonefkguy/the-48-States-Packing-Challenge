@@ -23,7 +23,13 @@ The global optimum is open. This placement keeps 25 western and central states i
 
 The editor opens on **Best found**. Select **U.S. map** to start from the geographic arrangement. Drag a piece, use the state menu for tiny islands, or use the arrow keys to nudge a selected state. Shift makes each nudge 10 km. Rotate with Q and E, the slider or an exact angle. Hold Alt while dragging to bypass automatic alignment with a matching border.
 
-The square refits after every move. Zoom changes the view only. Use the upload button to open a placement and **Export solution** to save a valid one. The editor keeps the most recent layout in local browser storage when available. You can also [download the standalone page](https://github.com/Theonefkguy/the-48-States-Packing-Challenge/releases/download/v1.0.0/48-states-packing-challenge.html) and play offline.
+The blue corners follow the tightest axis-aligned square. A dashed outline marks the previous square during a drag. Moving an interior state can leave the side unchanged when the outermost span stays the same. Zoom changes the view only.
+
+**Auto-settle** is on by default. Release a state to try a small adjustment that clears overlaps and brings the outer edges inward. The setting persists in this browser. Hold Alt as you release to bypass it once. Undo reverses the drag and its automatic adjustments together.
+
+**Settle now** tries a wider search, even if automatic adjustments are off. It can help after a rotation or a keyboard nudge. Both searches keep all angles fixed. A state can shift up to 90 km during one automatic pass or 155 km after a manual request. These are editor settings. They impose no restrictions on entries. If the search fails, the editor keeps your placement and highlights any remaining overlaps.
+
+Use the upload button to open a placement and **Export solution** to save a valid one. The editor keeps the most recent layout in local browser storage when available. You can also [download the standalone page](https://github.com/Theonefkguy/the-48-States-Packing-Challenge/releases/download/v1.1.0/48-states-packing-challenge.html) and play offline.
 
 ## Rules and score
 

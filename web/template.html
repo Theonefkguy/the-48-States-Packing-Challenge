@@ -54,6 +54,11 @@
         <button id="best" aria-pressed="true">{{trophy}} Best found</button>
         <button id="original" aria-pressed="false">{{map}} U.S. map</button>
       </div>
+      <div class="row assist">
+        <button role="switch" aria-checked="true" id="auto" title="Adjust nearby states after a drag"><span class="track"></span> Auto-settle</button>
+        <button id="settle" title="Try a wider local search">{{shrink}} Settle now</button>
+      </div>
+      <p id="feedback" role="status">Release a piece to adjust nearby states.</p>
     </section>
     <section class="controls">
       <div class="row"><h2><label for="state">Selected state</label></h2><span id="stateArea"></span></div>
@@ -81,7 +86,9 @@
   <ul>
     <li>Drag a state or select it by name. Its islands move with it. Nudge with the arrow keys, or hold Shift for larger steps.</li>
     <li>Rotate with <kbd>Q</kbd> and <kbd>E</kbd>, the slider or an exact angle. The editor shows clockwise degrees. Nearby matching borders snap together. Hold Alt to skip snapping.</li>
-    <li>Use the + and − buttons to zoom. Drag empty space or hold Shift and drag to pan. The square automatically fits the outermost points after each move.</li>
+    <li>Use the + and − buttons to zoom. Drag empty space or hold Shift and drag to pan. The blue corners mark the tight square. Only a change in the larger of the two spans changes its side.</li>
+    <li><b>Auto-settle</b> tries small shifts after a drag. It keeps your angles, looks for a nearby fit and tries to shrink the square. Hold Alt on release to skip it. Undo reverses the whole move.</li>
+    <li><b>Settle now</b> tries a wider search, including after rotation or a keyboard move. A local search can get stuck. Try a different angle or move a blocking state.</li>
     <li>Gaps and touching edges are fine. Overlaps are marked in red and block scoring. No flipping, resizing, reshaping or splitting.</li>
   </ul>
   <h3>Scoring</h3>
@@ -97,6 +104,7 @@
 <script id="solution-data" type="application/json">@@SOLUTION@@</script>
 <script>@@CLIP@@</script>
 <script>@@ENGINE@@</script>
+<script>@@SETTLE@@</script>
 <script>@@APP@@</script>
 <!--
 @@LICENSES@@

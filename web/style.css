@@ -142,9 +142,9 @@ main {
   width: 100%;
   position: relative;
   aspect-ratio: 1;
-  background: var(--card);
-  border: 2px solid var(--ink);
-  box-shadow: 0 3px 0 #1a2a351c;
+  background: #efefe9;
+  border-radius: 10px;
+  overflow: hidden;
 }
 canvas {
   width: 100%;
@@ -202,7 +202,7 @@ aside {
   width: 340px;
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 21px;
 }
 .score {
   padding: 24px 25px 22px;
@@ -666,5 +666,90 @@ dialog a {
   }
   .score {
     padding: 11px;
+  }
+}
+
+.assist {
+  margin-top: 13px;
+}
+.assist button {
+  min-height: 34px;
+  font-size: 13px;
+}
+#auto {
+  gap: 8px;
+  padding-right: 6px;
+}
+.track {
+  display: inline-flex;
+  width: 33px;
+  height: 19px;
+  padding: 3px;
+  background: #8b9396;
+  border-radius: 20px;
+}
+.track::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+#auto[aria-checked='true'] .track {
+  background: var(--blue);
+}
+#auto[aria-checked='true'] .track::before {
+  transform: translateX(14px);
+}
+#settle {
+  border: 1px solid #c9cdc9;
+  padding: 0 12px;
+  background-color: var(--card);
+}
+#settle:hover {
+  background-color: #e9efff;
+}
+#settle svg {
+  width: 16px;
+  height: 16px;
+}
+#feedback {
+  color: var(--soft);
+  margin-top: 6px;
+  font-size: 12.5px;
+  min-height: 17px;
+}
+#feedback[data-tone='good'] {
+  color: #146342;
+}
+#feedback[data-tone='alert'] {
+  color: #aa301b;
+}
+@media (min-width: 951px) and (max-height: 820px) {
+  aside {
+    gap: 15px;
+  }
+  .assist {
+    margin-top: 9px;
+  }
+  .pair,
+  .selectbox {
+    margin-top: 8px;
+  }
+  .hint {
+    margin: 10px 0 0;
+  }
+  .actions {
+    padding-top: 12px;
+  }
+  .actions button {
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  .track::before {
+    transition: none;
   }
 }
