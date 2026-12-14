@@ -3,9 +3,19 @@
 const $ = (id) => document.getElementById(id);
 const data = JSON.parse($('map-data').textContent);
 const engine = packingEngine(data, polygonClipping);
-const { codes, parts, evaluate, transform, areas, same, validate } = engine;
-const best = validate(JSON.parse($('solution-data').textContent));
-const original = Object.fromEntries(codes.map((k) => [k, [0, 0, 0]]));
+const { codes, parts, transform, areas, same } = engine;
+const tx = texasGame(data, engine, polygonClipping, rigidWorld(data));
+let texasMode = new URLSearchParams(location.search).get('mode') === 'texas';
+const evaluate = (p, strict = false) => (texasMode ? tx.evaluate(p, strict) : engine.evaluate(p));
+const validate = (doc) => (texasMode ? tx.validate(doc) : engine.validate(doc));
+const labelFor = (box) => (texasMode ? fmt(box.factor, 4) + '×' : fmt(box.side) + ' km');
+const references = [
+  engine.validate(JSON.parse($('solution-data').textContent)),
+  tx.validate(JSON.parse($('texas-data').textContent)),
+];
+const geographic = [Object.fromEntries(codes.map((k) => [k, [0, 0, 0]])), tx.geographic()];
+let best = references[+texasMode],
+  original = geographic[+texasMode];
 const names = data.states;
 const canvas = $('board'),
   ctx = canvas.getContext('2d');
@@ -28,23 +38,32 @@ for (const k of codes.slice().sort((a, b) => names[a].name.localeCompare(names[b
   $('state').add(new Option(names[k].name + ' (' + k + ')', k));
 }
 
-const presets = new WeakSet([original, best]);
+const sessions = new Map();
+const presets = new WeakSet([...references, ...geographic]);
 function freshLayout() {
-  const layout = shufflePacking(data, transform);
+  const layout = texasMode ? tx.shuffle() : shufflePacking(data, transform);
   presets.add(layout);
   return layout;
 }
 let poses = freshLayout(),
-  draft = null,
+  draft = readDraft(),
   autoShake = true;
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const autoKey = storageKey + '.autoShake';
 let motion = null,
   shaking = null;
+function draftKey() {
+  return storageKey + (texasMode ? '.texas' : '');
+}
+function readDraft() {
+  try {
+    const saved = localStorage.getItem(draftKey());
+    if (saved) return validate(JSON.parse(saved));
+  } catch {}
+  return null;
+}
 try {
   autoShake = localStorage.getItem(autoKey) !== 'off';
-  const saved = localStorage.getItem(storageKey);
-  if (saved) draft = validate(JSON.parse(saved));
 } catch {
   /* Private browsing can disable storage. */
 }
@@ -67,7 +86,7 @@ let undo = [],
   frame;
 const paths = {};
 const navIcon = $('status').innerHTML;
-const documentFor = (poses) => ({ map: data.id, poses });
+const documentFor = (poses) => (texasMode ? tx.asDocument(poses) : { map: data.id, poses });
 const usableWidth = () => width - 2 * Math.min(29, Math.max(21, width * 0.044));
 const world = (x, y) => [view.cx + (x - width / 2) / scale, view.cy - (y - width / 2) / scale];
 const screen = ([x, y]) => [width / 2 + (x - view.cx) * scale, width / 2 - (y - view.cy) * scale];
@@ -175,7 +194,30 @@ function boxRect(box) {
   const [x, y] = screen([box.cx, box.cy]);
   return [x - size / 2, y - size / 2, size, size];
 }
+const outline = new Path2D();
+for (const polygon of tx.boundary(1))
+  for (const ring of polygon) {
+    outline.moveTo(...ring[0]);
+    for (let i = 1; i < ring.length; i++) outline.lineTo(...ring[i]);
+    outline.closePath();
+  }
+function drawTexas(box, fill) {
+  ctx.save();
+  const [x, y] = screen([0, 0]);
+  ctx.translate(x, y);
+  const unit = scale * box.factor;
+  ctx.scale(unit, -unit);
+  if (fill) ctx.fill(outline, 'evenodd');
+  else {
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#345fd5';
+    ctx.lineWidth = (width < 440 ? 1.6 : 2.25) / unit;
+    ctx.stroke(outline);
+  }
+  ctx.restore();
+}
 function drawFrame(box, ghost, fade) {
+  if (texasMode) return drawTexas(box, false);
   const [x, y, d] = boxRect(box);
   ctx.save();
   if (ghost) {
@@ -234,7 +276,8 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, width);
   ctx.fillStyle = '#fffdf7';
-  ctx.fillRect(...boxRect(box));
+  if (texasMode) drawTexas(box, true);
+  else ctx.fillRect(...boxRect(box));
   const gap = width / 32;
   ctx.fillStyle = '#c6c8bf';
   for (let i = 1; i < 32; i++)
@@ -352,20 +395,27 @@ function update() {
   stats = evaluate(poses);
   bad = new Set(stats.errors.flatMap((pair) => pair.slice(0, 2)));
   $('status').innerHTML = bad.size
-    ? stats.errors.some((p) => p[2])
-      ? 'Unverified'
-      : 'Overlap'
+    ? stats.errors.some((p) => p[2] === 'outside')
+      ? 'Outside'
+      : stats.errors.some((p) => p[2])
+        ? 'Unverified'
+        : 'Overlap'
     : navIcon;
   document.querySelector('.score').classList.toggle('invalid', !!bad.size);
   $('percent').textContent = bad.size ? '—' : fmt(stats.score);
   $('fill').style.width = (stats.score || 0) + '%';
-  $('side').textContent = fmt(stats.side) + ' km';
+  $('side').textContent = labelFor(stats);
+  if (texasMode && document.activeElement !== $('factor'))
+    $('factor').value = stats.factor.toFixed(4);
   $('warning').hidden = !bad.size;
   if (bad.size) {
     const [a, b, err] = stats.errors[0];
-    $('warning').textContent = err
-      ? 'Numerical ambiguity. Adjust the placement and verify the JSON.'
-      : names[a].name + ' and ' + names[b].name + ' overlap. Move one or undo.';
+    $('warning').textContent =
+      err === 'outside'
+        ? names[a].name + ' extends outside Texas. Move it inward or enlarge the outline.'
+        : err
+          ? 'Numerical ambiguity. Adjust the placement and verify the JSON.'
+          : names[a].name + ' and ' + names[b].name + ' overlap. Move one or undo.';
   }
   $('export').disabled = !!bad.size;
   $('undo').disabled = !undo.length;
@@ -402,7 +452,9 @@ function showAuto() {
   feedback(
     autoShake
       ? 'Release a piece to shake all 48 states.'
-      : 'Manual placement. The square still follows.',
+      : texasMode
+        ? 'Manual placement. Use the arrows to tighten Texas.'
+        : 'Manual placement. The square still follows.',
   );
 }
 function fit() {
@@ -417,7 +469,7 @@ function save() {
   draft = poses;
   $('resume').hidden = true;
   try {
-    localStorage.setItem(storageKey, JSON.stringify(documentFor(poses)));
+    localStorage.setItem(draftKey(), JSON.stringify(documentFor(poses)));
   } catch {}
 }
 function commit(reset = false) {
@@ -499,7 +551,18 @@ function setRunning(active) {
   $('shake').setAttribute('aria-pressed', String(active));
   $('shake').title = active ? 'Stop and keep the best placement (Esc)' : 'Shake all 48 states';
   $('scoreTitle').textContent = active ? 'Best this run' : 'Packing efficiency';
-  for (const k of ['state', 'settle', 'plus', 'minus', 'fit', 'zoom', 'import'])
+  for (const k of [
+    'state',
+    'settle',
+    'plus',
+    'minus',
+    'fit',
+    'zoom',
+    'import',
+    'factor',
+    'larger',
+    'smaller',
+  ])
     $(k).disabled = active;
   if (active) {
     $('turn').disabled = true;
@@ -522,13 +585,18 @@ function stopShake(reason = 'stopped') {
   // Keep an earlier valid checkpoint in case of a numerical disagreement.
   let chosen = null;
   for (const candidate of job.checkpoints) {
-    const s = evaluate(candidate.poses);
+    if (texasMode) tx.register(candidate.poses, candidate.box.factor);
+    const s = evaluate(candidate.poses, true);
     if (!s.errors.length && (job.start.errors.length || s.side <= job.start.side + 1e-7)) {
       chosen = candidate.poses;
       break;
     }
   }
-  if (chosen && codes.some((k) => !same(poses[k], chosen[k]))) {
+  if (
+    chosen &&
+    ((texasMode && tx.factorFor(chosen) !== stats.factor) ||
+      codes.some((k) => !same(poses[k], chosen[k])))
+  ) {
     if (!job.afterDrag) record();
     poses = chosen;
   }
@@ -538,7 +606,12 @@ function stopShake(reason = 'stopped') {
   if (reason === 'error') feedback('Search interrupted. Kept the last checked fit.', 'alert');
   else if (bad.size) feedback('No clear starting fit. Separate the red states.', 'alert');
   else if (job.start.errors.length)
-    feedback('Overlap cleared · ' + fmt(stats.side) + ' km', 'good');
+    feedback((texasMode ? 'Fit restored · ' : 'Overlap cleared · ') + labelFor(stats), 'good');
+  else if (texasMode && gain > 0.0001)
+    feedback(
+      (reason === 'done' ? 'Settled' : 'Stopped') + ' · Texas shrank to ' + labelFor(stats),
+      'good',
+    );
   else if (gain > 0.0001)
     feedback(
       (reason === 'done' ? 'Settled' : 'Stopped') +
@@ -560,7 +633,7 @@ function shakeBox({ afterDrag = false, previous = null } = {}) {
   finishMotion();
   clearHover();
   fit();
-  const source = $('shake-worker').textContent;
+  const source = $('rigid-source').textContent + '\n' + $('shake-worker').textContent;
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   let worker;
   try {
@@ -589,10 +662,11 @@ function shakeBox({ afterDrag = false, previous = null } = {}) {
     if (!job.checkpoints.length || side < job.checkpoints[0].box.side) {
       job.checkpoints.unshift(sample.best);
       if (job.checkpoints.length > 6) job.checkpoints.pop();
-      const score = (engine.total * 100) / side ** 2;
+      const score = texasMode ? tx.score(sample.best.box.factor) : (engine.total * 100) / side ** 2;
       $('percent').textContent = fmt(score);
       $('fill').style.width = score + '%';
-      $('side').textContent = fmt(side) + ' km';
+      $('side').textContent = labelFor(sample.best.box);
+      if (texasMode) $('factor').value = sample.best.box.factor.toFixed(4);
     }
     if (sample.done) {
       stopShake('done');
@@ -610,6 +684,7 @@ function shakeBox({ afterDrag = false, previous = null } = {}) {
   worker.postMessage({
     data,
     input: poses,
+    factor: stats.factor,
     errors: stats.errors,
     focus: selection,
     previous,
@@ -647,6 +722,7 @@ function historyMove(from, to) {
 }
 function move(pose) {
   poses = { ...poses, [selection]: pose };
+  if (texasMode) tx.register(poses, stats.factor);
   update();
 }
 function rotate(deg, action = '') {
@@ -756,6 +832,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (close) pose = poses[close];
   }
   move(pose);
+  if (texasMode) return;
   // Pointer deltas stay in the original scale even if an outward drag
   // needs a wider view. This prevents feedback between zoom and movement.
   const camera = drag.camera;
@@ -785,6 +862,12 @@ function release(e) {
       // shaking in the same undo step. Keep new edits isolated from old runs.
       save();
       shakeBox({ afterDrag: true, previous: finished.pose });
+    } else if (texasMode) {
+      commit();
+      feedback(
+        bad.size ? 'Check the red pieces.' : 'Use the inward arrows to tighten Texas.',
+        bad.size ? 'alert' : '',
+      );
     } else settle({ before: finished.before, skip: true });
   }
   clearHover();
@@ -826,8 +909,84 @@ $('auto').onclick = () => {
   } catch {}
 };
 $('settle').onclick = () => {
-  if (!drag) settle({ manual: true });
+  if (drag || shaking) return;
+  if (!texasMode) return settle({ manual: true });
+  if (bad.size) return feedback('Resolve the red pieces before tightening.', 'alert');
+  const next = tx.tighten(poses);
+  if (tx.factorFor(next) >= stats.factor || tx.evaluate(next, true).errors.length) {
+    update();
+    return feedback('No smaller Texas outline found nearby.');
+  }
+  loadLayout(next);
+  feedback('Tightened Texas to ' + labelFor(stats), 'good');
 };
+function resizeTexas(factor) {
+  if (!texasMode || shaking || drag) return;
+  if (Number.isFinite(factor) && factor > 0 && factor <= 1e6 && factor !== stats.factor) {
+    record('resizeTexas');
+    poses = tx.register({ ...poses }, factor);
+    update();
+    commit(true);
+    showAuto();
+  }
+  $('factor').value = stats.factor.toFixed(4);
+}
+$('factor').onfocus = (e) => {
+  e.target.value = stats.factor;
+  e.target.select();
+};
+$('factor').onblur = (e) => {
+  e.target.value = stats.factor.toFixed(4);
+};
+$('factor').onchange = (e) => resizeTexas(e.target.valueAsNumber);
+$('factor').onkeydown = (e) => {
+  if (e.key === 'Enter') e.target.blur();
+};
+$('smaller').onclick = () => resizeTexas(stats.factor - 0.05);
+$('larger').onclick = () => resizeTexas(stats.factor + 0.05);
+function modeDisplay() {
+  document.body.classList.toggle('texas', texasMode);
+  $('squareMode').setAttribute('aria-pressed', String(!texasMode));
+  $('texasMode').setAttribute('aria-pressed', String(texasMode));
+  $('measure').textContent = texasMode ? 'Texas scale' : 'Square side';
+  $('settle').title = texasMode
+    ? 'Tighten Texas around these pieces'
+    : 'Settle now with translations only';
+  $('settle').setAttribute('aria-label', texasMode ? 'Tighten Texas' : 'Settle now');
+  document.title = (texasMode ? 'Texas · ' : '') + 'The 48 States Packing Challenge';
+}
+function switchMode(next) {
+  if (next === texasMode || drag) return;
+  stopShake();
+  finishMotion();
+  clearHover();
+  sessions.set(texasMode, { poses, draft, undo, redo, selection });
+  texasMode = next;
+  best = references[+next];
+  original = geographic[+next];
+  ({ poses, draft, undo, redo, selection } = sessions.get(next) ?? {
+    poses: freshLayout(),
+    draft: readDraft(),
+    undo: [],
+    redo: [],
+    selection: '',
+  });
+  lastAction = '';
+  modeDisplay();
+  showAuto();
+  update();
+  fit();
+  const url = new URL(location.href);
+  if (next) url.searchParams.set('mode', 'texas');
+  else url.searchParams.delete('mode');
+  try {
+    history.replaceState(null, '', url);
+  } catch {
+    /* Some local file origins restrict URL changes. */
+  }
+}
+$('squareMode').onclick = () => switchMode(false);
+$('texasMode').onclick = () => switchMode(true);
 $('labels').onclick = (e) => {
   labels = !labels;
   e.currentTarget.setAttribute('aria-pressed', String(labels));
@@ -890,12 +1049,18 @@ document.addEventListener('keydown', (e) => {
 });
 $('export').onclick = () => {
   if (shaking || stats.errors.length) return;
+  if (texasMode && tx.evaluate(poses, true).errors.length) {
+    toast('The Texas boundary check failed. Adjust the scale before export.');
+    return;
+  }
   const file = new Blob([JSON.stringify(documentFor(poses), null, 2) + '\n'], {
     type: 'application/json',
   });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
-  link.download = 'packing-' + stats.side.toFixed(3) + 'km.json';
+  link.download = texasMode
+    ? 'texas-' + stats.factor.toFixed(6) + 'x.json'
+    : 'packing-' + stats.side.toFixed(3) + 'km.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   toast('Solution exported as JSON');
@@ -908,18 +1073,22 @@ $('file').onchange = async (e) => {
   try {
     if (file.size > 100000) throw Error('Choose a solution JSON under 100 KB.');
     const raw = await file.text();
-    const next = validate(JSON.parse(raw));
-    // A valid file has exactly two top-level keys and 48 state keys.
+    const doc = JSON.parse(raw);
+    const isTexas = Object.hasOwn(doc, 'container');
+    const next = isTexas ? tx.validate(doc) : engine.validate(doc);
+    // A Texas file has three extra keys for the container and its parameters.
     // JSON.parse otherwise silently replaces duplicate keys.
-    if ((raw.match(/"(?:[^"\\]|\\.)*"\s*:/g) || []).length !== codes.length + 2) {
+    if ((raw.match(/"(?:[^"\\]|\\.)*"\s*:/g) || []).length !== codes.length + (isTexas ? 5 : 2)) {
       throw Error('The JSON contains duplicate keys.');
     }
+    switchMode(isTexas);
     loadLayout(next);
     toast(stats.errors.length ? 'Layout opened. Check the highlighted states.' : 'Solution loaded');
   } catch (err) {
     toast(err instanceof SyntaxError ? 'Invalid JSON file.' : err.message);
   }
 };
+modeDisplay();
 showAuto();
 update();
 new ResizeObserver(resize).observe(canvas);

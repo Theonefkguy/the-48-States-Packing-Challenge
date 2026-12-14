@@ -28,7 +28,7 @@ The file is projected planar JSON. The top-level states object is keyed by two-l
 
 ## Placements
 
-[best.json](../solutions/best.json) is a complete example. The only two top-level keys are **map**, equal to **conus-48-v1**, and **poses**, an object with all 48 state codes. Each value is an array of three numbers in the order horizontal translation in km, vertical translation in km, and counterclockwise angle in degrees. The origin is the common projected coordinate origin. The editor displays clockwise angles and rotates around each label, then converts that motion to this convention on export.
+[best.json](../solutions/best.json) is a complete Square example. Its only two top-level keys are **map**, equal to **conus-48-v1**, and **poses**, an object with all 48 state codes. Each value is an array of three numbers in the order horizontal translation in km, vertical translation in km, and counterclockwise angle in degrees. The origin is the common projected coordinate origin. The editor displays clockwise angles and rotates around each label, then converts that motion to this convention on export.
 
 For a pose $(d_x,d_y,\theta)$ apply the same transform to every point in every ring of that state.
 
@@ -39,8 +39,22 @@ $$
 
 Use finite JSON numbers. For numerical stability the judge accepts magnitudes up to one million for each field. Reduce angles modulo 360° and recenter the whole packing before export if necessary. Duplicate keys, missing states and extra fields are invalid.
 
+## Texas container
+
+A [Texas placement](../solutions/texas.json) has the same map identifier and the same 48 poses, including TX. It adds exactly one top-level key named `container`. This object contains exactly `"shape": "TX"` and `"scale": s`, with a finite positive numeric scale up to one million. The absence of the container key selects Square.
+
+To construct the wall, apply the following transform to **every** original vertex of the Texas multipolygon. Coordinates are in kilometers.
+
+$$
+x_{\text{wall}}=s(x+300),\qquad y_{\text{wall}}=s(y-940)
+$$
+
+This anchors the source point $(-300,940)$ at the origin. The wall has a fixed orientation. Translating or rotating all pieces together allows any relative position and orientation. The Texas piece inside uses an ordinary rigid pose, independent of the wall. The container includes all its disconnected islands. The gaps between them remain outside the wall.
+
+The judge requires the scaled multipolygon to cover each entire transformed piece. Touching the boundary is legal. The denominator for efficiency is $s^2 A_{\mathrm{TX}}$. The judge scores the exact scale in the file. With a nonconvex coast, increasing the scale about the anchor can also shift an indentation into a piece. Every scale must pass the coverage checks on its own.
+
 ## Numerical checks
 
 The reference implementation uses double precision and GEOS through Shapely 2.1.2. It rejects a pair whenever the interior–interior entry of the DE-9IM matrix is nonempty. A shared edge or a corner alone is legal. Use identical triples for states sharing their geographic borders so that matching vertices undergo identical arithmetic. Leave a small clearance when positioning independent pieces near one another.
 
-The judge returns the four extrema in the order minimum x, minimum y, maximum x, maximum y. Place the lower left corner of the enclosing square at the two minima. Compare unrounded side lengths on this same map. Display rounding has no effect on the score.
+In Square, the judge returns the four extrema in the order minimum x, minimum y, maximum x, maximum y. Place the lower left corner of the enclosing square at the two minima. Compare unrounded side lengths on this same map. Display rounding has no effect on the score.

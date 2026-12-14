@@ -846,3 +846,114 @@ dialog a {
     padding-right: 0;
   }
 }
+body:not(.texas) .texas-only,
+body.texas .square-only {
+  display: none !important;
+}
+.modes,
+#sizing,
+#sizing label {
+  display: flex;
+  align-items: center;
+}
+.modes {
+  border-radius: 12px;
+  background: #eaeae3;
+  border: 1px solid #dadbd2;
+  padding: 4px;
+  gap: 3px;
+}
+.modes button {
+  height: 34px;
+  min-width: 105px;
+  color: var(--soft);
+}
+.modes button[aria-pressed='true'] {
+  background: var(--card);
+  box-shadow: 0 1px 4px #13264821;
+  color: #2349aa;
+}
+.modes svg {
+  width: 16px;
+  height: 16px;
+}
+#sizing {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: var(--card);
+  border-radius: 10px;
+  box-shadow: 0 1px 4px #1326481c;
+  border: 1px solid #c9cdc9;
+  padding: 2px;
+}
+#sizing button {
+  width: 32px;
+  height: 32px;
+}
+#sizing label {
+  font: 500 14px var(--mono);
+  color: var(--blue);
+  gap: 3px;
+  margin: 0 6px;
+}
+#factor {
+  background: transparent;
+  appearance: textfield;
+  padding: 0;
+  text-align: right;
+  width: 6.8ch;
+  border: 0;
+}
+#factor::-webkit-inner-spin-button,
+#factor::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+}
+@media (max-width: 1070px) {
+  .modes button {
+    min-width: 90px;
+  }
+  .top {
+    width: 96%;
+  }
+}
+@media (max-width: 940px) {
+  .top {
+    width: 92%;
+    flex-wrap: wrap;
+    height: auto;
+    padding: 13px 0;
+    row-gap: 12px;
+  }
+  .modes {
+    order: 3;
+    width: 100%;
+  }
+  .modes button {
+    flex: 1;
+  }
+  main {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 600px) {
+  #sizing {
+    top: 8px;
+    right: 8px;
+  }
+  #sizing label {
+    font-size: 12px;
+    margin: 0 2px;
+  }
+  #sizing button {
+    width: 27px;
+    height: 28px;
+  }
+  #sizing svg {
+    width: 15px;
+  }
+  .modes button {
+    height: 29px;
+    font-size: 13px;
+  }
+}

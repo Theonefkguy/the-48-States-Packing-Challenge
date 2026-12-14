@@ -56,6 +56,7 @@ if (
   throw Error('Map checksum mismatch');
 }
 const score = JSON.parse(read('solutions/score.json'));
+const texasScore = JSON.parse(read('solutions/texas-score.json'));
 const number = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 const fields = {
   REPO: 'https://github.com/Theonefkguy/the-48-States-Packing-Challenge',
@@ -69,6 +70,14 @@ const fields = {
   AREA: math('A_i'),
   TOTAL: number(score.areaKm2),
   BOUND: number(score.areaBoundKm),
+  TXFORMULA: math(
+    String.raw`\eta=\frac{\sum_{i=1}^{48} A_i}{s^2 A_{\mathrm{TX}}}\times100\%`,
+    true,
+  ),
+  TXBOUND: texasScore.areaBoundScale.toFixed(6),
+  TXSOLUTION: read('solutions/texas.json'),
+  TEXAS: read('web/texas.js'),
+  RIGID: read('web/rigid.js'),
   MAP: map,
   SOLUTION: read('solutions/best.json'),
   CLIP: read('node_modules/polygon-clipping/dist/polygon-clipping.umd.min.js').replace(

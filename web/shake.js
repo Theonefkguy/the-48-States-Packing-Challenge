@@ -3,7 +3,7 @@
 // The same solver runs in a Web Worker and in the regression tests.
 // A step is a randomized sweep over every rigid body. Candidates use
 // the frozen polygon edges, including all detached components.
-function makeShake(data, input, seed = 1, errors = [], focus = '', previous = null) {
+function makeShake(data, input, seed = 1, errors = [], focus = '', previous = null, factor = null) {
   const codes = Object.keys(data.states);
   const rad = Math.PI / 180;
   const random = () => {
@@ -11,153 +11,10 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
     return seed / 4294967296;
   };
   const noise = () => 2 * random() - 1;
-  const same = (p, q) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2];
-  const outside = (a, b) => a.r < b.l || b.r < a.l || a.t < b.b || b.t < a.b;
-
-  // Consecutive edge ranges form a bounding volume hierarchy. Refit it
-  // in place after rotation. Trials require no polygon reconstruction.
-  function body(code) {
-    const raw = [],
-      next = [],
-      starts = [];
-    for (const poly of data.states[code].polygons) {
-      starts.push(raw.length);
-      for (const ring of poly) {
-        const start = raw.length;
-        for (let j = 0; j < ring.length - 1; j++) {
-          raw.push(...ring[j]);
-          next.push(j === ring.length - 2 ? start : raw.length);
-        }
-      }
-    }
-    const source = new Float64Array(raw);
-    const xy = new Float64Array(raw.length);
-    const tree = (lo, hi) => {
-      const a = { lo, hi, l: 0, b: 0, r: 0, t: 0 };
-      if (hi - lo > 12) {
-        const m = ((lo + hi) >> 2) * 2;
-        a.left = tree(lo, m);
-        a.right = tree(m, hi);
-      }
-      return a;
-    };
-    const root = tree(0, raw.length);
-    function refit(a) {
-      if (a.left) {
-        const x = a.left,
-          y = a.right;
-        refit(x);
-        refit(y);
-        a.l = Math.min(x.l, y.l);
-        a.b = Math.min(x.b, y.b);
-        a.r = Math.max(x.r, y.r);
-        a.t = Math.max(x.t, y.t);
-      } else {
-        let l = Infinity,
-          b = Infinity,
-          r = -Infinity,
-          t = -Infinity;
-        for (let i = a.lo; i < a.hi; i += 2) {
-          const j = next[i >> 1];
-          l = Math.min(l, xy[i], xy[j]);
-          r = Math.max(r, xy[i], xy[j]);
-          b = Math.min(b, xy[i + 1], xy[j + 1]);
-          t = Math.max(t, xy[i + 1], xy[j + 1]);
-        }
-        a.l = l;
-        a.b = b;
-        a.r = r;
-        a.t = t;
-      }
-    }
-    return {
-      code,
-      root,
-      xy,
-      next,
-      starts,
-      pose: null,
-      set(p) {
-        if (this.pose === p) return;
-        this.pose = p;
-        const a = (((p[2] % 360) + 360) % 360) * rad;
-        let c = Math.cos(a),
-          s = Math.sin(a);
-        if (p[2] % 90 === 0) {
-          c = Math.round(c);
-          s = Math.round(s);
-        }
-        for (let i = 0; i < xy.length; i += 2) {
-          xy[i] = source[i] * c - source[i + 1] * s + p[0];
-          xy[i + 1] = source[i] * s + source[i + 1] * c + p[1];
-        }
-        refit(root);
-      },
-    };
-  }
-
-  function inside(shape, node, x, y) {
-    if (node.r < x || node.t <= y || node.b > y) return false;
-    if (node.left) return inside(shape, node.left, x, y) !== inside(shape, node.right, x, y);
-    const p = shape.xy;
-    let parity = false;
-    for (let i = node.lo; i < node.hi; i += 2) {
-      const j = shape.next[i >> 1];
-      if (
-        p[i + 1] > y !== p[j + 1] > y &&
-        p[i] + ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) > x
-      )
-        parity = !parity;
-    }
-    return parity;
-  }
-  function crosses(A, a, B, b) {
-    if (outside(a, b)) return false;
-    if (a.left && (!b.left || a.hi - a.lo > b.hi - b.lo))
-      return crosses(A, a.left, B, b) || crosses(A, a.right, B, b);
-    if (b.left) return crosses(A, a, B, b.left) || crosses(A, a, B, b.right);
-    const p = A.xy,
-      q = B.xy;
-    for (let i = a.lo; i < a.hi; i += 2) {
-      const u = A.next[i >> 1],
-        x = p[i],
-        y = p[i + 1],
-        dx = p[u] - x,
-        dy = p[u + 1] - y;
-      const l = Math.min(x, p[u]),
-        r = Math.max(x, p[u]),
-        t = Math.max(y, p[u + 1]),
-        bottom = Math.min(y, p[u + 1]);
-      for (let j = b.lo; j < b.hi; j += 2) {
-        const v = B.next[j >> 1],
-          X = q[j],
-          Y = q[j + 1],
-          U = q[v],
-          V = q[v + 1];
-        if (
-          l > Math.max(X, U) ||
-          r < Math.min(X, U) ||
-          bottom > Math.max(Y, V) ||
-          t < Math.min(Y, V)
-        )
-          continue;
-        const f = dx * (Y - y) - dy * (X - x),
-          g = dx * (V - y) - dy * (U - x);
-        if (f * g > 0) continue;
-        const h = (U - X) * (y - Y) - (V - Y) * (x - X);
-        const k = (U - X) * (p[u + 1] - Y) - (V - Y) * (p[u] - X);
-        if (h * k <= 0) return true;
-      }
-    }
-    return false;
-  }
-  function collides(a, b) {
-    if (outside(a.root, b.root) || same(a.pose, b.pose)) return false;
-    if (crosses(a, a.root, b, b.root)) return true;
-    for (const i of a.starts) if (inside(b, b.root, a.xy[i], a.xy[i + 1])) return true;
-    for (const i of b.starts) if (inside(a, a.root, b.xy[i], b.xy[i + 1])) return true;
-    return false;
-  }
+  const world = (typeof module === 'undefined' ? rigidWorld : require('./rigid.js'))(data);
+  const { body, collides } = world;
+  const wall = factor ? world.texas(factor) : null;
+  const target = factor ? world.texas(factor) : null;
   const all = codes.map(body);
   const order = all.slice();
   function snapshot() {
@@ -180,6 +37,7 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
     }
     return { cx: (l + r) / 2, cy: (b + t) / 2, side: Math.max(r - l, t - b), w: r - l, h: t - b };
   }
+  const measure = () => (wall ? wall.box : bounds());
   function turn(p, cx, cy, dx, dy, degrees) {
     const theta = degrees * rad,
       c = Math.cos(theta),
@@ -191,6 +49,7 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
   function free(group) {
     for (const a of group) {
       if (Math.abs(a.pose[0]) > 1e6 || Math.abs(a.pose[1]) > 1e6) return false;
+      if (wall && !wall.fits(a)) return false;
       for (const b of all) if (!group.includes(b) && collides(a, b)) return false;
     }
     return true;
@@ -201,8 +60,8 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
     const byCode = Object.fromEntries(all.map((a) => [a.code, a]));
     const pending = errors.slice();
     for (const [i, j] of pending) {
-      if (!collides(byCode[i], byCode[j])) continue;
-      const pair = j === focus ? [j, i] : [i, j];
+      if (i === j ? wall.fits(byCode[i]) : !collides(byCode[i], byCode[j])) continue;
+      const pair = i === j ? [i] : j === focus ? [j, i] : [i, j];
       let chosen = null;
       for (const name of pair) {
         const a = byCode[name],
@@ -241,13 +100,17 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
   }
   restore(input);
   if (errors.length && !recover()) return null;
-  let best = { poses: snapshot(), box: bounds() },
+  let best = { poses: snapshot(), box: measure() },
     round = 0,
     stale = 0,
     phaseStart = best.box.side;
   let attempted = 0,
     accepted = 0;
   const block = 22;
+  function resetBest() {
+    restore(best.poses);
+    if (wall) wall.resize(best.box.factor);
+  }
   const remember = (box) => {
     if (box.side < best.box.side - 1e-7) {
       best = { poses: snapshot(), box };
@@ -289,8 +152,8 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
   function sweepGroup(group, box, step, heat, wind, ceiling) {
     const g = bounds(group),
       p = group[0].pose;
-    const x = box.cx - g.cx,
-      y = box.cy - g.cy,
+    const x = (wall ? 0 : box.cx) - g.cx,
+      y = (wall ? 0 : box.cy) - g.cy,
       dist = Math.hypot(x, y) || 1;
     const nx = x / dist,
       ny = y / dist;
@@ -302,16 +165,17 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
     const z = angular * (0.35 + 0.65 * random());
     let choice = p,
       result = box;
-    const energy = (q) => q.side + 0.035 * (q.w + q.h);
+    const energy = (q) =>
+      wall ? (group.every(target.fits) ? 0 : length * 2) : q.side + 0.035 * (q.w + q.h);
     let cost = energy(box);
-    const baseX = g.cx - box.cx,
-      baseY = g.cy - box.cy;
+    const baseX = -x,
+      baseY = -y;
     const test = (u, v, d) => {
       attempted++;
       const candidate = turn(p, g.cx, g.cy, u, v, d);
       for (const a of group) a.set(candidate);
       if (!free(group)) return;
-      const q = bounds();
+      const q = measure();
       if (q.side > ceiling) return;
       remember(q);
       const compression = Math.hypot(baseX + u, baseY + v) - dist;
@@ -363,8 +227,8 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
           carry(b);
         }
     }
-    const q = bounds();
-    if (!blocked && q.side <= ceiling) {
+    const q = measure();
+    if (!blocked && q.side <= ceiling && (!wall || queue.every(wall.fits))) {
       remember(q);
       if (q.side < box.side || (q.side - box.side < length * heat && random() < heat * 0.6)) {
         accepted += queue.length;
@@ -377,20 +241,29 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
 
   function step() {
     const i = round % block;
-    if (i === 0) restore(best.poses);
+    if (i === 0) resetBest();
     const cooling = 1 - i / (block - 1);
     const amplitude = [1, 0.45, 0.11, 0.022][stale];
     const stepSize = (0.15 + 24 * cooling ** 1.85) * amplitude;
     const heat = cooling * cooling;
     const wind = [Math.cos(round * 1.65) * 0.9, Math.sin(round * 2.08) * 0.9];
     const ceiling = best.box.side + Math.max(0.1, stepSize * 4);
-    if (bounds().side > ceiling) restore(best.poses);
-    orient(
-      Math.min(1.5, stepSize * 0.08),
-      ceiling,
-      Math.sin(round * 1.65 + 0.6) * 0.56 * amplitude * heat,
-    );
-    let box = bounds();
+    if (measure().side > ceiling) resetBest();
+    if (wall) {
+      // Give the pieces a little room to turn, but never assume that
+      // enlargement preserves containment along a concave coast.
+      if (i === 0 && stale) {
+        wall.resize(best.box.factor + stepSize * 0.0005);
+        if (!all.every(wall.fits)) wall.resize(best.box.factor);
+      }
+      target.resize(Math.max(1e-8, wall.box.factor - stepSize * 0.0013));
+    } else
+      orient(
+        Math.min(1.5, stepSize * 0.08),
+        ceiling,
+        Math.sin(round * 1.65 + 0.6) * 0.56 * amplitude * heat,
+      );
+    let box = measure();
     for (let n = order.length - 1; n > 0; n--) {
       const j = Math.floor(random() * (n + 1));
       [order[n], order[j]] = [order[j], order[n]];
@@ -408,6 +281,11 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
           box = sweepGroup(group, box, stepSize, heat, wind, ceiling);
     }
     for (let j = 0; j < 4; j++) box = push(order[j], box, stepSize, heat, ceiling);
+    if (wall) {
+      wall.tighten(order, stepSize * 0.0015, i === block - 1 ? 12 : 4);
+      box = measure();
+      remember(box);
+    }
     round++;
     if (round % block === 0) {
       // Require successively finer unsuccessful passes before stopping.
@@ -417,7 +295,7 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
     }
     const done = stale === 4;
     if (done) {
-      restore(best.poses);
+      resetBest();
       box = best.box;
     }
     return { round, done, attempted, accepted, poses: snapshot(), box, best };
@@ -427,7 +305,7 @@ function makeShake(data, input, seed = 1, errors = [], focus = '', previous = nu
 if (typeof module !== 'undefined') module.exports = makeShake;
 else {
   self.onmessage = ({ data: m }) => {
-    const run = makeShake(m.data, m.input, m.seed, m.errors, m.focus, m.previous);
+    const run = makeShake(m.data, m.input, m.seed, m.errors, m.focus, m.previous, m.factor);
     if (!run) {
       self.postMessage({ noFit: true });
       return;

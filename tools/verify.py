@@ -51,11 +51,20 @@ def place(g, pose):
     return sh.affinity.affine_transform(g, [c, -s, s, c, x, y])
 
 
+def texas_wall(state, scale):
+    """The fixed Texas frame has its source anchor (-300, 940) at the origin."""
+    if type(scale) not in (float, int) or not 0 < scale <= 1e6:
+        raise ValueError("Expected a positive Texas scale up to 1,000,000")
+    return sh.affinity.affine_transform(
+        state, [scale, 0, 0, scale, 300 * scale, -940 * scale]
+    )
+
+
 def judge(solution):
     states = read_map()
     if (
         not isinstance(solution, dict)
-        or set(solution) != {"map", "poses"}
+        or set(solution) not in ({"map", "poses"}, {"map", "poses", "container"})
         or solution["map"] != "conus-48-v1"
     ):
         raise ValueError("Expected map conus-48-v1 and poses")
@@ -74,6 +83,32 @@ def judge(solution):
     l, b, r, t = sh.total_bounds(items)
     side = max(r - l, t - b)
     area = math.fsum(g.area for g in states.values())
+    if "container" in solution:
+        spec = solution["container"]
+        if (
+            not isinstance(spec, dict)
+            or set(spec) != {"shape", "scale"}
+            or spec["shape"] != "TX"
+        ):
+            raise ValueError("Expected a Texas container with shape TX and scale")
+        factor = spec["scale"]
+        wall = texas_wall(states["TX"], factor)
+        sh.prepare(wall)
+        for code, piece in pieces.items():
+            if not wall.covers(piece):
+                raise ValueError(f"{code} extends outside the Texas container")
+        return {
+            "valid": True,
+            "states": len(items),
+            "pairs": pairs,
+            "container": "TX",
+            "containmentChecks": len(items),
+            "scale": factor,
+            "areaKm2": area,
+            "containerAreaKm2": wall.area,
+            "areaBoundScale": math.sqrt(area / states["TX"].area),
+            "efficiencyPercent": 100 * area / wall.area,
+        }
     return {
         "valid": True,
         "states": len(items),

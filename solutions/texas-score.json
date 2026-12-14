@@ -1,0 +1,12 @@
+{
+  "valid": true,
+  "states": 48,
+  "pairs": 1128,
+  "container": "TX",
+  "containmentChecks": 48,
+  "scale": 4.030448528477345,
+  "areaKm2": 7803621.288595789,
+  "containerAreaKm2": 11170946.856107786,
+  "areaBoundScale": 3.3686545636786858,
+  "efficiencyPercent": 69.85639972254555
+}

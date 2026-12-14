@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f8f7f2">
 <title>The 48 States Packing Challenge</title>
-<meta name="description" content="Fit all 48 contiguous U.S. states into the smallest possible square. Try the puzzle, study a verified packing and export your own solution.">
+<meta name="description" content="Fit all 48 contiguous U.S. states into a square or a Texas-shaped container. Try the puzzle, study a verified packing and export your own solution.">
 <link rel="icon" href="data:image/svg+xml;base64,@@ICON@@">
 <style>@@FONTS@@
 @@KATEX@@
@@ -15,6 +15,10 @@
 <header>
   <div class="top">
     <h1>@@LOGO@@<span>48 States <span class="subtitle">Packing Challenge</span></span></h1>
+    <div class="modes" role="group" aria-label="Container shape">
+      <button id="squareMode" aria-pressed="true">{{square}} Square</button>
+      <button id="texasMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h5v4l3 1 3 .4 2.1-.1.9 7-3.1 1.1-3 2.7.3 4.1-3.2-1.1-3.8-6.4-2.9.9L1 10.2l6.4.5Z" fill="none" stroke="currentColor" stroke-linejoin="round"/></svg> Texas</button>
+    </div>
     <nav><button id="how">{{circle-help}} How to play</button>
     <a href="@@REPO@@" target="_blank" rel="noopener">GitHub {{arrow-up-right}}</a></nav>
   </div>
@@ -23,6 +27,11 @@
   <section class="workspace" aria-label="Puzzle board">
     <div id="frame">
       <canvas id="board" tabindex="0" aria-label="Interactive map. Select a state on the board or in the controls. Use arrows to move, Q and E to rotate."></canvas>
+      <div id="sizing" class="texas-only">
+        <button id="smaller" aria-label="Shrink Texas" title="Shrink Texas by 0.05×">{{minus}}</button>
+        <label><input id="factor" type="number" min="0.001" max="1000000" step="any" aria-label="Texas scale" title="Set the Texas scale">×</label>
+        <button id="larger" aria-label="Enlarge Texas" title="Enlarge Texas by 0.05×">{{plus}}</button>
+      </div>
       <div id="tip" hidden></div>
     </div>
     <div class="bar">
@@ -44,7 +53,7 @@
         <span id="status">{{check}} Valid</span></div>
       <div id="value" aria-live="polite"><span id="percent"></span><span class="unit">%</span></div>
       <div class="meter"><div id="fill"></div></div>
-      <div class="row stat"><span>{{scan}} Square side</span><strong id="side"></strong></div>
+      <div class="row stat"><span>{{scan}} <span id="measure">Square side</span></span><strong id="side"></strong></div>
       <div class="row stat"><span>{{shapes}} States</span><strong>48 / 48</strong></div>
       <div id="warning" hidden></div>
     </section>
@@ -85,23 +94,32 @@
 </main>
 <dialog id="rules" aria-labelledby="rules-title">
   <div class="row"><h2 id="rules-title">How to play</h2><button id="close" aria-label="Close">{{x}}</button></div>
-  <p>Pack the 48 contiguous U.S. states into the smallest possible square. Each visit starts with a shuffled puzzle. Try to beat your opening score. You have unlimited time and moves.</p>
+  <p class="texas-only">Pack all 48 contiguous states into a larger copy of Texas. The TX piece stays at its original size. Only the outer Texas outline can change size. Its islands scale with it.</p>
+  <p class="square-only">Pack the 48 contiguous U.S. states into the smallest possible square. Each visit starts with a shuffled puzzle. Try to beat your opening score. You have unlimited time and moves.</p>
   <h3>Moving the pieces</h3>
   <ul>
     <li>Use <b>Shuffle</b> for another starting layout or <b>U.S. map</b> for the geographic arrangement. <b>Resume last game</b> reopens your last edit when stored on this device.</li>
     <li>Drag a state or select it by name. Its islands move with it. Nudge with the arrow keys, or hold Shift for larger steps.</li>
     <li>Rotate with <kbd>Q</kbd> and <kbd>E</kbd>, the slider or an exact angle. The editor shows clockwise degrees. Nearby matching borders snap together. Hold Alt to skip snapping.</li>
-    <li>Use the + and − buttons to zoom. Drag empty space or hold Shift and drag to pan. The blue corners mark the tight square. Only a change in the larger of the two spans changes its side.</li>
+    <li class="texas-only">Use the controls at the top of the board to change the Texas scale. You can also type a precise value. Zoom below the board only changes your view. Use the inward arrows ({{shrink}}) to tighten the outline around the current pieces.</li>
+    <li class="texas-only">Every piece, including each island, must be inside the blue Texas outline. Out-of-bounds pieces turn red. Enlarge the container or move them inward. A larger scale can shift a concave part of the coast past a piece, so check the outline after every change.</li>
+    <li class="square-only">Use the + and − buttons to zoom. Drag empty space or hold Shift and drag to pan. The blue corners mark the tight square. Only a change in the larger of the two spans changes its side.</li>
     <li><b>Auto-shake</b> starts on release. All 48 states try small shifts and turns. Pieces in contact can move together. The box loosens briefly to test new fits, then tightens around the best placement.</li>
     <li>Click <b>Shake box</b> to start another run. The score shows the best fit so far. <b>Stop</b> or Escape keeps it. The search ends after four cycles without a meaningful improvement. It can still miss better packings.</li>
     <li>Hold Alt on release to skip shaking. Undo reverses the drag and the whole run. If a drop overlaps, the search tries to separate the states and may return a piece to its last valid position.</li>
-    <li>The inward arrows ({{shrink}}) run <b>Settle now</b> once using only translations. Use this to keep the angles you chose.</li>
+    <li class="square-only">The inward arrows ({{shrink}}) run <b>Settle now</b> once using only translations. Use this to keep the angles you chose.</li>
     <li>Gaps and touching edges are fine. Overlaps are marked in red and block scoring. No flipping, resizing, reshaping or splitting.</li>
   </ul>
   <h3>Scoring</h3>
+  <div class="texas-only">
+    <div class="math">@@TXFORMULA@@</div>
+    <p>Multiply the area of Texas by the square of its scale <i>s</i>. Divide the area of the 48 pieces by this container area. A perfect fit would require at least <b>@@TXBOUND@@×</b>. Global optimality is open.</p>
+  </div>
+  <div class="square-only">
   <div class="math">@@FORMULA@@</div>
   <p>Each @@AREA@@ is a state's polygon area. Divide their sum by the area of the tight square with side @@LENGTH@@. Higher is better.</p>
   <p>The map covers <b>@@TOTAL@@ km²</b>. Even a perfect fit would need a side of at least <b>@@BOUND@@ km</b>. The bundled solution has been checked for overlaps. Global optimality is open.</p>
+  </div>
   <h3>Compare solutions</h3>
   <p>Export a valid layout as JSON. Use the upload button to reopen a solution. The <a href="@@REPO@@#verify-a-solution" target="_blank" rel="noopener">Python judge</a> gives the official score. Any algorithm is welcome.</p>
   <button id="best">{{trophy}} Reveal our best layout</button>
@@ -110,8 +128,11 @@
 <div role="status" id="toast" hidden></div>
 <script id="map-data" type="application/json">@@MAP@@</script>
 <script id="solution-data" type="application/json">@@SOLUTION@@</script>
+<script id="texas-data" type="application/json">@@TXSOLUTION@@</script>
 <script>@@CLIP@@</script>
 <script>@@ENGINE@@</script>
+<script id="rigid-source">@@RIGID@@</script>
+<script>@@TEXAS@@</script>
 <script>@@SHUFFLE@@</script>
 <script>@@SETTLE@@</script>
 <script id="shake-worker" type="text/plain">@@SHAKE@@</script>

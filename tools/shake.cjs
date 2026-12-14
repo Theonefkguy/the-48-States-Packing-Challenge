@@ -8,14 +8,27 @@ const [input, seed, output] = process.argv.slice(2);
 if (!input || !output || !Number.isSafeInteger(+seed)) {
   throw Error('Usage: node tools/shake.cjs input.json seed output.json');
 }
-const poses = engine.validate(JSON.parse(fs.readFileSync(input, 'utf8')));
-if (engine.evaluate(poses).errors.length) throw Error('Start with a valid layout.');
-const run = makeShake(data, poses, +seed);
+const doc = JSON.parse(fs.readFileSync(input, 'utf8'));
+const tx = doc.container
+  ? require('../web/texas.js')(
+      data,
+      engine,
+      require('polygon-clipping'),
+      require('../web/rigid.js')(data),
+    )
+  : null;
+const game = tx || engine;
+const poses = game.validate(doc);
+if (game.evaluate(poses, true).errors.length) throw Error('Start with a valid layout.');
+const run = makeShake(data, poses, +seed, [], '', null, tx?.factorFor(poses));
 let frame;
 do {
   frame = run.step();
 } while (!frame.done);
-const result = engine.evaluate(frame.best.poses);
+const best = frame.best.poses;
+if (tx) tx.register(best, frame.best.box.factor);
+const result = game.evaluate(best, true);
 if (result.errors.length) throw Error('Check failed. Output file unchanged.');
-fs.writeFileSync(output, JSON.stringify({ map: data.id, poses: frame.best.poses }, null, 2) + '\n');
-console.log(seed, frame.round, result.side, result.score);
+const out = tx ? tx.asDocument(best) : { map: data.id, poses: best };
+fs.writeFileSync(output, JSON.stringify(out, null, 2) + '\n');
+console.log(seed, frame.round, result.factor ?? result.side, result.score);

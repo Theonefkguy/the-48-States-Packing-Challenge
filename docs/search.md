@@ -1,6 +1,6 @@
-# How the reference packing was found
+# How the reference packings were found
 
-The geographic arrangement starts at 36.68% efficiency. Its widest span runs east to west. Moving the eastern states into the open spaces above and below the western states saves width while keeping long shared borders intact.
+In Square, the geographic arrangement starts at 36.68% efficiency. Its widest span runs east to west. Moving the eastern states into the open spaces above and below the western states saves width while keeping long shared borders intact.
 
 ## Building the baseline
 
@@ -50,3 +50,20 @@ The worker sends previews to the editor, which checks the best candidates with p
     python tools/verify.py work/shaken.json
 
 Seed 50 separated part of the 25-state block. The [result](../solutions/best.json) measures **3,078.059863 km** at **82.36487833%** efficiency. This beats the restricted bound by about 315 meters because the states can now move independently. The [verification result](../solutions/score.json) covers all 1,128 pairs. Small floating-point differences between JavaScript engines can change a run.
+
+## Fitting the states inside Texas
+
+The outer wall is a second copy of the complete TX multipolygon. The exploratory search used groups of neighbors and disk approximations as in Square. A sampled signed distance field of the Texas mainland replaced the four straight walls for this rough search. The best candidates then went through a polygon refinement against **all 32 components** of the wall. Separating Virginia from the group with Tennessee and North Carolina allowed another small improvement.
+
+The [stored seed](../solutions/texas-seed.json) captures the arrangement immediately before the final refinement. Its size field is a starting estimate and the seed can contain overlaps. [texas_refine.py](../tools/texas_refine.py) treats the region outside Texas as an obstacle. It uses local linear approximations for translation, rotation and uniform scaling of the container. A 25-meter separation target helps keep independently moving groups apart. The official judge accepts boundary contact.
+
+    mkdir -p work
+    python tools/texas_refine.py solutions/texas-seed.json work/replay-texas.json
+    python tools/verify.py work/replay-texas.json
+
+The [verified placement](../solutions/texas.json) uses a scale of **4.030448528×** and achieves **69.85639972%**. The area bound is **3.368655×**. The gap remains open.
+
+The in-browser worker uses the complete outline. It tests pieces against both the current wall and a proposed smaller wall. Each accepted scale must contain every component. An edge index accelerates intersection checks, and a point from every component catches pieces entirely outside the wall. The editor rechecks candidates with polygon difference before accepting the result. The command below tries an additional run from a Texas file.
+
+    node tools/shake.cjs solutions/texas.json 17 work/another-texas.json
+    python tools/verify.py work/another-texas.json

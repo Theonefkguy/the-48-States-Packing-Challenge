@@ -67,6 +67,47 @@ class ChallengeTest(unittest.TestCase):
         self.assertGreater(len({tuple(ps[k]) for k in CORE}), 1)
         self.assertLess(result["sideKm"], fixed["sideKm"])
 
+    def test_texas(self):
+        doc = json.loads(
+            (ROOT / "solutions/texas.json").read_text(), object_pairs_hook=unique
+        )
+        result = judge(doc)
+        stored = json.loads((ROOT / "solutions/texas-score.json").read_text())
+        self.assertEqual(result["container"], "TX")
+        self.assertEqual(result["containmentChecks"], 48)
+        self.assertEqual(result["pairs"], 1128)
+        self.assertEqual(len(self.states["TX"].geoms), 32)
+        for field in (
+            "scale",
+            "areaBoundScale",
+            "areaKm2",
+            "containerAreaKm2",
+            "efficiencyPercent",
+        ):
+            self.assertAlmostEqual(result[field], stored[field], places=6)
+        self.assertAlmostEqual(
+            result["containerAreaKm2"],
+            self.states["TX"].area * result["scale"] ** 2,
+            places=6,
+        )
+        self.assertGreater(result["scale"], result["areaBoundScale"])
+        doc["container"]["scale"] *= 0.99
+        with self.assertRaisesRegex(ValueError, "outside"):
+            judge(doc)
+        for spec in (
+            None,
+            {"shape": "TX", "scale": True},
+            {"shape": "TX", "scale": 0},
+            {"shape": "TX", "scale": float("inf")},
+            {"shape": "CA", "scale": 5},
+            {"shape": "TX", "scale": 5, "rotation": 1},
+        ):
+            with self.assertRaises(ValueError):
+                judge(dict(doc, container=spec))
+        del doc["poses"]["TX"]
+        with self.assertRaisesRegex(ValueError, "every state"):
+            judge(doc)
+
     def test_bound_with_intersection_of_spans(self):
         # A long narrow rectangle prefers its diagonal orientation.
         rectangle = np.array([[0, 0], [10, 0], [10, 1], [0, 1]])
